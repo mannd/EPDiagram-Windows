@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "EPDiagram (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "EPDiagram (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
