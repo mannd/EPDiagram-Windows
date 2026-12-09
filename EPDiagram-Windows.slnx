@@ -4,6 +4,8 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="EPDiagram.Core/EPDiagram.Core.csproj" />
+  <Project Path="EPDiagram.Tests/EPDiagram.Tests.csproj" />
   <Project Path="EPDiagram/EPDiagram.csproj">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />
