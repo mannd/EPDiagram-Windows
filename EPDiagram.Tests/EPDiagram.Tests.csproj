@@ -13,4 +13,8 @@
     <PackageReference Include="MSTest.TestFramework" Version="3.8.2" />
     <ProjectReference Include="../EPDiagram.Core/EPDiagram.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Fixtures/DDD Upper rate.diagram" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
