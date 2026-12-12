@@ -19,8 +19,35 @@
                 </Grid.ColumnDefinitions>
                 <MenuBar VerticalAlignment="Center">
                     <MenuBarItem Title="File">
-                        <MenuFlyoutItem x:Name="OpenMenuItem" Text="Open…" IsEnabled="False" Click="OpenDiagram_Click" />
-                        <MenuFlyoutItem x:Name="SaveAsMenuItem" Text="Save As…" IsEnabled="False" Click="SaveDiagramAs_Click" />
+                        <MenuFlyoutItem x:Name="NewMenuItem" Text="New" Click="NewDiagram_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="N" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="OpenMenuItem" Text="Open…" Click="OpenDiagram_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="O" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="SaveMenuItem" Text="Save" Click="SaveDiagram_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="S" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="SaveAsMenuItem" Text="Save As…" Click="SaveDiagramAs_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="S" Modifiers="Control,Shift" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="SaveAllMenuItem" Text="Save All" Click="SaveAll_Click" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="CloseMenuItem" Text="Close" Click="CloseDiagram_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="W" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="ExitMenuItem" Text="Exit" Click="Exit_Click" />
                     </MenuBarItem>
                     <MenuBarItem Title="Edit">
                         <MenuFlyoutItem Text="Undo" IsEnabled="False" />
@@ -95,9 +122,6 @@
                 </Canvas.Clip>
             </Canvas>
 
-            <TextBlock x:Name="LoadError" Grid.RowSpan="3" Visibility="Collapsed"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                       Margin="24" />
         </Grid>
 
         <Border Grid.Row="2" BorderThickness="0,1,0,0"

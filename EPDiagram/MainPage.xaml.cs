@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 using EPDiagram.Core.Geometry;
 using EPDiagram.Core.Models;
 using EPDiagram.Views;
@@ -9,8 +7,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.Windows.Storage.Pickers;
 using Windows.Foundation;
 using Windows.Storage.Streams;
 using Windows.System;
@@ -24,9 +20,6 @@ public sealed partial class MainPage : Page
     private const double SwiftPdfImageScale = 5;
     private const float ZoomStep = 1.414214f;
 
-    private Diagram? diagram;
-    private Microsoft.UI.WindowId windowId;
-    private string documentFileName = "simple";
     private readonly BasicLadderDrawing ladderDrawing = new();
     private (float Zoom, double Offset) horizontalViewport = (1, 0);
     private double splitRatio = 0.5;
@@ -37,48 +30,13 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
-        Loaded += LoadSample;
         ActualThemeChanged += (_, _) => DrawLadder();
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e)
+    private void DisplayDiagram(Diagram loaded, BitmapImage? bitmap)
     {
-        base.OnNavigatedTo(e);
-        if (e.Parameter is ulong value)
-        {
-            windowId = new Microsoft.UI.WindowId { Value = value };
-        }
-    }
-
-    private async void LoadSample(object sender, RoutedEventArgs e)
-    {
-        Loaded -= LoadSample;
-        try
-        {
-            string path = Path.Combine(AppContext.BaseDirectory, "Assets", "Samples", "simple.diagram");
-            await LoadDiagramAsync(path);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or COMException)
-        {
-            LoadError.Text = $"Could not open the sample diagram. {error.Message}";
-            LoadError.Visibility = Visibility.Visible;
-        }
-        finally
-        {
-            OpenMenuItem.IsEnabled = true;
-        }
-    }
-
-    private async Task LoadDiagramAsync(string path)
-    {
-        Diagram loaded = DiagramJsonCodec.Read(await File.ReadAllBytesAsync(path));
-        BitmapImage? bitmap = loaded.ImageWrapper.HasImage ? await DecodeImageAsync(loaded.ImageWrapper) : null;
-        diagram = loaded;
-        documentFileName = Path.GetFileNameWithoutExtension(path);
         RotationToolbar.Visibility = Visibility.Collapsed;
         RotateMenuItem.IsEnabled = bitmap is not null;
-        SaveAsMenuItem.IsEnabled = true;
-        LoadError.Visibility = Visibility.Collapsed;
         EcgViewport.LayoutUpdated -= RestoreEcgViewport;
         EcgImage.Source = bitmap;
         double imagePixelScale = loaded.ImageIsUpscaled ? SwiftPdfImageScale : 1;
@@ -159,103 +117,12 @@ public sealed partial class MainPage : Page
 
     private void SetImageTransform(DiagramAffineTransform transform)
     {
-        if (diagram is Diagram current && current.ImageWrapper.HasImage)
+        if (!owner.OwnerApp.IsGlobalFileOperationInProgress && diagram is Diagram current && current.ImageWrapper.HasImage)
         {
             current.Transform = transform;
             ApplyImageTransform(transform);
+            UpdateDocumentTitle();
         }
-    }
-
-    private async void OpenDiagram_Click(object sender, RoutedEventArgs e)
-    {
-        OpenMenuItem.IsEnabled = false;
-        SaveAsMenuItem.IsEnabled = false;
-        try
-        {
-            var picker = new FileOpenPicker(windowId);
-            picker.FileTypeFilter.Add(".diagram");
-            if (await picker.PickSingleFileAsync() is { } result)
-            {
-                await LoadDiagramAsync(result.Path);
-            }
-        }
-        catch (UnsupportedDiagramVersionException error) when (error.FileVersion < Diagram.CurrentFileVersion)
-        {
-            await ShowFileErrorAsync("Diagram version unsupported",
-                $"{error.Message} Open and resave it in the updated Apple version of EP Diagram, then try again.");
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or COMException)
-        {
-            await ShowFileErrorAsync("Could not open diagram", error.Message);
-        }
-        finally
-        {
-            OpenMenuItem.IsEnabled = true;
-            SaveAsMenuItem.IsEnabled = diagram is not null;
-        }
-    }
-
-    private async void SaveDiagramAs_Click(object sender, RoutedEventArgs e)
-    {
-        if (diagram is not Diagram current)
-        {
-            return;
-        }
-
-        SaveAsMenuItem.IsEnabled = false;
-        OpenMenuItem.IsEnabled = false;
-        try
-        {
-            var picker = new FileSavePicker(windowId) { SuggestedFileName = documentFileName };
-            picker.FileTypeChoices.Add("EP Diagram", [".diagram"]);
-            if (await picker.PickSaveFileAsync() is { } result)
-            {
-                if (current.ImageWrapper.HasImage)
-                {
-                    current.ImageScale = EcgViewport.ZoomFactor;
-                    current.ImageContentOffset = new DiagramPoint(EcgViewport.HorizontalOffset, EcgViewport.VerticalOffset);
-                    current.Calibration.CurrentZoom = EcgViewport.ZoomFactor;
-                }
-
-                await WriteDiagramAsync(result.Path, DiagramJsonCodec.Write(current));
-                documentFileName = Path.GetFileNameWithoutExtension(result.Path);
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or COMException)
-        {
-            await ShowFileErrorAsync("Could not save diagram", error.Message);
-        }
-        finally
-        {
-            SaveAsMenuItem.IsEnabled = true;
-            OpenMenuItem.IsEnabled = true;
-        }
-    }
-
-    private static async Task WriteDiagramAsync(string path, byte[] bytes)
-    {
-        string temporaryPath = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await File.WriteAllBytesAsync(temporaryPath, bytes);
-            File.Move(temporaryPath, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporaryPath);
-        }
-    }
-
-    private async Task ShowFileErrorAsync(string title, string message)
-    {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = title,
-            Content = message,
-            CloseButtonText = "OK"
-        };
-        await dialog.ShowAsync();
     }
 
     private void RestoreEcgViewport(object? sender, object e)

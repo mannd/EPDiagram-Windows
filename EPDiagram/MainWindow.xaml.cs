@@ -1,28 +1,80 @@
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace EPDiagram;
 
-namespace EPDiagram
+public sealed partial class MainWindow : Window
 {
-	/// <summary>
-	/// The application window. This hosts a Frame that displays pages. Add your
-	/// UI and logic to MainPage.xaml / MainPage.xaml.cs instead of here so you
-	/// can use Page features such as navigation events and the Loaded lifecycle.
-	/// </summary>
-	public sealed partial class MainWindow : Window
-	{
-		public MainWindow()
-		{
-			InitializeComponent();
+    private bool closing;
+    internal bool IsClosing => closing;
+    internal App OwnerApp { get; }
+    internal MainPage DocumentPage { get; }
 
-			ExtendsContentIntoTitleBar = true;
-			SetTitleBar(AppTitleBar);
+    internal MainWindow(App app)
+    {
+        OwnerApp = app;
+        InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        AppWindow.SetIcon("Assets/AppIcon.ico");
 
-			AppWindow.SetIcon("Assets/AppIcon.ico");
+        RootFrame.Navigate(typeof(MainPage));
+        DocumentPage = (MainPage)RootFrame.Content;
+        DocumentPage.Attach(this);
+        AppWindow.Closing += OnClosing;
+    }
 
-			// Navigate the root frame to the main page on startup.
-			RootFrame.Navigate(typeof(MainPage), AppWindow.Id.Value);
-		}
-	}
+    internal void SetDocumentTitle(string name, bool modified)
+    {
+        Title = AppTitleBar.Title = $"EP Diagram — {name}{(modified ? " *" : "")}";
+    }
+
+    internal void ActivateDocument()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        Activate();
+    }
+
+    private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (!OwnerApp.IsGlobalFileOperationInProgress && !closing
+            && !DocumentPage.IsFileOperationInProgress && !DocumentPage.HasUnsavedChanges)
+        {
+            return;
+        }
+
+        args.Cancel = true;
+        await RequestCloseAsync();
+    }
+
+    internal async Task RequestCloseAsync()
+    {
+        if (OwnerApp.IsGlobalFileOperationInProgress || closing || DocumentPage.IsFileOperationInProgress)
+        {
+            return;
+        }
+
+        closing = true;
+        try
+        {
+            if (await DocumentPage.ConfirmCloseAsync())
+            {
+                CloseConfirmed();
+            }
+        }
+        finally
+        {
+            closing = false;
+        }
+    }
+
+    internal void CloseConfirmed()
+    {
+        AppWindow.Closing -= OnClosing;
+        Close();
+    }
 }
