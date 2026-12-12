@@ -12,6 +12,19 @@ public readonly record struct DiagramAffineTransform(double A, double B, double 
     public DiagramPoint TransformPoint(DiagramPoint point) => new(
         A * point.X + C * point.Y + Tx,
         B * point.X + D * point.Y + Ty);
+
+    /// <summary>Concatenates a rotation in image coordinates. Positive angles rotate clockwise on screen.</summary>
+    public DiagramAffineTransform RotatedBy(double degrees)
+    {
+        var (sin, cos) = Math.SinCos(double.DegreesToRadians(degrees));
+        return new(
+            A * cos + C * sin,
+            B * cos + D * sin,
+            C * cos - A * sin,
+            D * cos - B * sin,
+            Tx,
+            Ty);
+    }
 }
 
 internal sealed class DiagramAffineTransformJsonConverter : JsonConverter<DiagramAffineTransform>

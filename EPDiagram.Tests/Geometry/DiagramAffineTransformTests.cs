@@ -31,6 +31,21 @@ public sealed class DiagramAffineTransformTests
     }
 
     [TestMethod]
+    public void RotationUsesClockwiseScreenCoordinatesAndPreservesTranslation()
+    {
+        var initial = new DiagramAffineTransform(2, 0, 0, 3, 5, 6);
+        var clockwise = initial.RotatedBy(90);
+        var counterclockwise = initial.RotatedBy(-90);
+
+        Assert.AreEqual(3, clockwise.B, 1e-12);
+        Assert.AreEqual(-2, clockwise.C, 1e-12);
+        Assert.AreEqual(-3, counterclockwise.B, 1e-12);
+        Assert.AreEqual(2, counterclockwise.C, 1e-12);
+        Assert.AreEqual(5, clockwise.Tx, 1e-12);
+        Assert.AreEqual(6, clockwise.Ty, 1e-12);
+    }
+
+    [TestMethod]
     [DataRow("{}")]
     [DataRow("[1,0,0,1,0]")]
     [DataRow("[1,0,0,1,0,0,0]")]

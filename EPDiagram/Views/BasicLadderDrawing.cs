@@ -8,10 +8,26 @@ using Windows.UI;
 
 namespace EPDiagram.Views;
 
-internal static class BasicLadderDrawing
+internal sealed class BasicLadderDrawing
 {
-    public static void Draw(Canvas surface, Ladder ladder, Func<double, double> projectX, ElementTheme theme)
+    private readonly List<(Line Shape, Segment Segment)> marks = [];
+
+    public void SetHorizontalViewport(double zoom, double offset)
     {
+        foreach (var (shape, segment) in marks)
+        {
+            double x1 = segment.Proximal.X * zoom - offset;
+            double x2 = segment.Distal.X * zoom - offset;
+            double left = Math.Min(x1, x2);
+            Canvas.SetLeft(shape, left);
+            shape.X1 = x1 - left;
+            shape.X2 = x2 - left;
+        }
+    }
+
+    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme)
+    {
+        marks.Clear();
         surface.Children.Clear();
         double width = surface.ActualWidth;
         double height = surface.ActualHeight;
@@ -43,8 +59,9 @@ internal static class BasicLadderDrawing
             {
                 var proximal = mark.Segment.Proximal;
                 var distal = mark.Segment.Distal;
-                AddLine(surface, projectX(proximal.X), top + proximal.Y * rowHeight,
-                    projectX(distal.X), top + distal.Y * rowHeight, ink);
+                Line shape = AddLine(surface, proximal.X, top + proximal.Y * rowHeight,
+                    distal.X, top + distal.Y * rowHeight, ink);
+                marks.Add((shape, mark.Segment));
             }
 
             // Paint the fixed gutter over any marks that extend behind it.
@@ -80,8 +97,9 @@ internal static class BasicLadderDrawing
         surface.Children.Add(element);
     }
 
-    private static void AddLine(Canvas surface, double x1, double y1, double x2, double y2, Brush stroke) =>
-        surface.Children.Add(new Line
+    private static Line AddLine(Canvas surface, double x1, double y1, double x2, double y2, Brush stroke)
+    {
+        var line = new Line
         {
             X1 = x1,
             Y1 = y1,
@@ -89,5 +107,8 @@ internal static class BasicLadderDrawing
             Y2 = y2,
             Stroke = stroke,
             StrokeThickness = 1
-        });
+        };
+        surface.Children.Add(line);
+        return line;
+    }
 }

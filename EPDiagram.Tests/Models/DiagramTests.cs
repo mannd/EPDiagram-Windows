@@ -35,6 +35,24 @@ public sealed class DiagramTests
     }
 
     [TestMethod]
+    public void RotatingAnEcgPersistsOnlyTheImageTransform()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "DDD Upper rate.diagram");
+        Diagram diagram = DiagramJsonCodec.Read(File.ReadAllBytes(path));
+        var before = JsonNode.Parse(DiagramJsonCodec.Write(diagram))!.AsObject();
+
+        diagram.Transform = diagram.Transform.RotatedBy(90).RotatedBy(-1).RotatedBy(0.1);
+        byte[] saved = DiagramJsonCodec.Write(diagram);
+        Diagram reopened = DiagramJsonCodec.Read(saved);
+        var after = JsonNode.Parse(saved)!.AsObject();
+        Assert.AreNotEqual(DiagramAffineTransform.Identity, reopened.Transform);
+        Assert.AreEqual(diagram.Transform, reopened.Transform);
+        before.Remove("transform");
+        after.Remove("transform");
+        Assert.IsTrue(JsonNode.DeepEquals(before, after));
+    }
+
+    [TestMethod]
     public void BlankDiagramAndNonIdentityViewportRoundTrip()
     {
         var diagram = new Diagram
