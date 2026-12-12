@@ -3,16 +3,48 @@
     x:Class="EPDiagram.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:local="using:EPDiagram"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d">
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="DocumentLayout" SizeChanged="DocumentLayout_SizeChanged">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="ImageRow" Height="*" />
+            <RowDefinition Height="20" />
+            <RowDefinition x:Name="LadderRow" Height="*" />
+        </Grid.RowDefinitions>
 
-    <!--
-        This is the main content area of your application.
-        Add your UI elements here — for example, controls, layouts, and data-bound views.
-        Use 'dotnet new winui-page' to create additional pages and navigate to them via
-        the Frame in MainWindow (RootFrame).
-    -->
-    <Grid />
+        <Canvas x:Name="EcgViewport" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                SizeChanged="EcgViewport_SizeChanged"
+                AutomationProperties.Name="ECG image">
+            <Canvas.Clip>
+                <RectangleGeometry x:Name="EcgClip" />
+            </Canvas.Clip>
+            <Image x:Name="EcgImage" Stretch="Fill" RenderTransformOrigin="0.5,0.5"
+                   AutomationProperties.Name="ECG trace" />
+        </Canvas>
+
+        <ContentControl x:Name="PanelDivider" Grid.Row="1" IsTabStop="True"
+                        Background="Transparent"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                        AutomationProperties.Name="Resize ECG and ladder panels"
+                        AutomationProperties.HelpText="Drag or use the up and down arrow keys."
+                        PointerPressed="Divider_PointerPressed" PointerMoved="Divider_PointerMoved"
+                        PointerReleased="Divider_PointerReleased" PointerCanceled="Divider_PointerEnded"
+                        PointerCaptureLost="Divider_PointerEnded" KeyDown="Divider_KeyDown">
+            <Grid Background="Transparent">
+                <Border Height="1" VerticalAlignment="Center" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Border Width="38" Height="4" CornerRadius="2" VerticalAlignment="Center"
+                        HorizontalAlignment="Center" Background="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Grid>
+        </ContentControl>
+
+        <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged"
+                AutomationProperties.Name="Ladder diagram">
+            <Canvas.Clip>
+                <RectangleGeometry x:Name="LadderClip" />
+            </Canvas.Clip>
+        </Canvas>
+
+        <TextBlock x:Name="LoadError" Grid.RowSpan="3" Visibility="Collapsed"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                   Margin="24" />
+    </Grid>
 </Page>
