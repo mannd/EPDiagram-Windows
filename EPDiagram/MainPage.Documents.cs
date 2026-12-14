@@ -17,7 +17,7 @@ public sealed partial class MainPage
 
     internal string? DocumentPath { get; private set; }
     internal bool IsFileOperationInProgress { get; private set; }
-    internal bool HasUnsavedChanges => diagram.Transform != savedTransform;
+    internal bool HasUnsavedChanges => diagram.Transform != savedTransform || CurrentEdit != savedEdit;
 
     private string DocumentName => DocumentPath is null ? "Untitled" : Path.GetFileNameWithoutExtension(DocumentPath);
     private bool CanReuseWindow => DocumentPath is null && !HasUnsavedChanges && !diagram.ImageWrapper.HasImage;
@@ -103,8 +103,12 @@ public sealed partial class MainPage
         diagram = loaded;
         DocumentPath = path;
         savedTransform = loaded.Transform;
+        undoEdits.Clear();
+        redoEdits.Clear();
+        savedEdit = null;
         DisplayDiagram(loaded, bitmap);
         UpdateDocumentTitle();
+        UpdateEditCommands();
     }
 
     private async void SaveDiagram_Click(object sender, RoutedEventArgs e) => await SaveDiagramAsync(saveAs: false);
@@ -166,14 +170,16 @@ public sealed partial class MainPage
             if (diagram.ImageWrapper.HasImage)
             {
                 diagram.ImageScale = EcgViewport.ZoomFactor;
-                diagram.ImageContentOffset = new DiagramPoint(EcgViewport.HorizontalOffset, EcgViewport.VerticalOffset);
+                diagram.ImageContentOffset = new DiagramPoint(horizontalViewport.DocumentOffset, EcgViewport.VerticalOffset);
                 diagram.Calibration.CurrentZoom = EcgViewport.ZoomFactor;
             }
 
             DiagramAffineTransform writtenTransform = diagram.Transform;
+            LadderTap? writtenEdit = CurrentEdit;
             await WriteDiagramAsync(path, DiagramJsonCodec.Write(diagram));
             DocumentPath = path;
             savedTransform = writtenTransform;
+            savedEdit = writtenEdit;
             UpdateDocumentTitle();
             return true;
         }
@@ -243,6 +249,7 @@ public sealed partial class MainPage
         NewMenuItem.IsEnabled = OpenMenuItem.IsEnabled = SaveMenuItem.IsEnabled =
             SaveAsMenuItem.IsEnabled = CloseMenuItem.IsEnabled =
             SaveAllMenuItem.IsEnabled = ExitMenuItem.IsEnabled = enabled;
+        UpdateEditCommands();
     }
 
     private static bool IsDocumentError(Exception error) =>

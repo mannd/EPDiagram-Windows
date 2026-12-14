@@ -50,8 +50,16 @@
                         <MenuFlyoutItem x:Name="ExitMenuItem" Text="Exit" Click="Exit_Click" />
                     </MenuBarItem>
                     <MenuBarItem Title="Edit">
-                        <MenuFlyoutItem Text="Undo" IsEnabled="False" />
-                        <MenuFlyoutItem Text="Redo" IsEnabled="False" />
+                        <MenuFlyoutItem x:Name="UndoMenuItem" Text="Undo" IsEnabled="False" Click="Undo_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="Z" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="RedoMenuItem" Text="Redo" IsEnabled="False" Click="Redo_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="Y" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
                     </MenuBarItem>
                     <MenuBarItem Title="View">
                         <MenuFlyoutItem x:Name="ZoomInMenuItem" Text="Zoom in" IsEnabled="False" Click="ZoomIn_Click" />
@@ -94,7 +102,8 @@
                         <MenuFlyoutItem x:Name="RotateMenuItem" Text="Rotate" IsEnabled="False" Click="ShowRotation_Click" />
                     </MenuFlyout>
                 </ScrollViewer.ContextFlyout>
-                <Canvas x:Name="EcgContent" Width="0" Height="0">
+                <Canvas x:Name="EcgContent" Width="0" Height="0"
+                        HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Image x:Name="EcgImage" Stretch="Fill" RenderTransformOrigin="0.5,0.5"
                            AutomationProperties.Name="ECG trace" />
                 </Canvas>
@@ -116,6 +125,7 @@
             </ContentControl>
 
             <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged"
+                    Background="Transparent" Tapped="LadderViewport_Tapped"
                     AutomationProperties.Name="Ladder diagram">
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="LadderClip" />

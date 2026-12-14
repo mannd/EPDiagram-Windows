@@ -21,7 +21,9 @@ public sealed partial class MainPage : Page
     private const float ZoomStep = 1.414214f;
 
     private readonly BasicLadderDrawing ladderDrawing = new();
-    private (float Zoom, double Offset) horizontalViewport = (1, 0);
+    private DiagramHorizontalViewport horizontalViewport = new(1, 0, 0);
+    private double imageContentWidth;
+    private double imageTransformLeft;
     private double splitRatio = 0.5;
     private uint? dividerPointerId;
     private double dragStartY;
@@ -42,9 +44,11 @@ public sealed partial class MainPage : Page
         double imagePixelScale = loaded.ImageIsUpscaled ? SwiftPdfImageScale : 1;
         EcgImage.Width = (bitmap?.PixelWidth ?? 0) / imagePixelScale;
         EcgImage.Height = (bitmap?.PixelHeight ?? 0) / imagePixelScale;
-        EcgContent.Width = EcgImage.Width;
+        imageContentWidth = EcgImage.Width;
+        imageTransformLeft = 0;
         EcgContent.Height = EcgImage.Height;
         ApplyImageTransform(loaded.Transform);
+        SyncHorizontalViewport();
         DrawLadder();
         if (bitmap is not null)
         {
@@ -84,18 +88,19 @@ public sealed partial class MainPage : Page
         double radiusY = Math.Abs(transform.B) * halfWidth + Math.Abs(transform.D) * halfHeight;
         double centerX = halfWidth + transform.Tx;
         double centerY = halfHeight + transform.Ty;
-        double left = Math.Max(0, radiusX - centerX);
+        double left = radiusX - centerX;
         double top = Math.Max(0, radiusY - centerY);
-        Canvas.SetLeft(EcgImage, left);
+        imageTransformLeft = left;
         Canvas.SetTop(EcgImage, top);
         // Keep the current scroll offsets valid when a rotation reduces the image bounds.
-        EcgContent.Width = Math.Max(EcgContent.Width, left + centerX + radiusX);
+        imageContentWidth = Math.Max(imageContentWidth, left + centerX + radiusX);
         EcgContent.Height = Math.Max(EcgContent.Height, top + centerY + radiusY);
         EcgImage.RenderTransform = new MatrixTransform
         {
             Matrix = new Matrix(transform.A, transform.B, transform.C, transform.D,
                 transform.Tx, transform.Ty)
         };
+        UpdateEcgInset();
     }
 
     private void ShowRotation_Click(object sender, RoutedEventArgs e) =>
@@ -135,21 +140,35 @@ public sealed partial class MainPage : Page
 
         EcgViewport.LayoutUpdated -= RestoreEcgViewport;
         float zoom = (float)Math.Clamp(current.ImageScale, EcgViewport.MinZoomFactor, EcgViewport.MaxZoomFactor);
-        EcgViewport.ChangeView(Math.Max(0, current.ImageContentOffset.X),
-            Math.Max(0, current.ImageContentOffset.Y), zoom, disableAnimation: true);
+        ChangeEcgView(DiagramHorizontalViewport.ScrollOffsetForDocument(
+            current.ImageContentOffset.X, horizontalViewport.GutterWidth), current.ImageContentOffset.Y, zoom);
         UpdateZoomControls();
     }
 
     private void EcgViewport_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
     {
-        var next = (Zoom: EcgViewport.ZoomFactor, Offset: EcgViewport.HorizontalOffset);
+        SyncHorizontalViewport();
+        UpdateZoomControls();
+    }
+
+    private void SyncHorizontalViewport()
+    {
+        double gutter = Math.Clamp(diagram.Ladder.LeftMargin, 0, LadderViewport.ActualWidth);
+        var next = new DiagramHorizontalViewport(EcgViewport.ZoomFactor, EcgViewport.HorizontalOffset, gutter);
         if (next != horizontalViewport)
         {
             horizontalViewport = next;
-            ladderDrawing.SetHorizontalViewport(next.Zoom, next.Offset);
+            ladderDrawing.SetHorizontalViewport(next.Zoom, next.DocumentOffset);
         }
 
-        UpdateZoomControls();
+        UpdateEcgInset();
+    }
+
+    private void UpdateEcgInset()
+    {
+        double inset = EcgImage.Source is null ? 0 : horizontalViewport.UnscaledInset;
+        Canvas.SetLeft(EcgImage, imageTransformLeft + inset);
+        EcgContent.Width = imageContentWidth + inset;
     }
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => ZoomTo(EcgViewport.ZoomFactor * ZoomStep);
@@ -171,9 +190,17 @@ public sealed partial class MainPage : Page
         double ratio = (double)zoom / currentZoom;
         double centerX = EcgViewport.ViewportWidth / 2;
         double centerY = EcgViewport.ViewportHeight / 2;
-        double offsetX = (EcgViewport.HorizontalOffset + centerX) * ratio - centerX;
+        double offsetX = horizontalViewport.ScrollOffsetForZoom(zoom, centerX);
         double offsetY = (EcgViewport.VerticalOffset + centerY) * ratio - centerY;
-        EcgViewport.ChangeView(Math.Max(0, offsetX), Math.Max(0, offsetY), zoom, disableAnimation: true);
+        ChangeEcgView(offsetX, offsetY, zoom);
+    }
+
+    private void ChangeEcgView(double offsetX, double offsetY, float zoom)
+    {
+        double x = DiagramHorizontalViewport.ClampScrollOffset(offsetX, zoom,
+            imageContentWidth, EcgViewport.ViewportWidth, horizontalViewport.GutterWidth);
+        double y = Math.Clamp(offsetY, 0, Math.Max(0, EcgContent.Height * zoom - EcgViewport.ViewportHeight));
+        EcgViewport.ChangeView(x, y, zoom, disableAnimation: true);
     }
 
     private void UpdateZoomControls()
@@ -188,6 +215,7 @@ public sealed partial class MainPage : Page
     private void LadderViewport_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         LadderClip.Rect = new Rect(0, 0, e.NewSize.Width, e.NewSize.Height);
+        SyncHorizontalViewport();
         DrawLadder();
     }
 
@@ -198,8 +226,8 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme);
-        ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.Offset);
+        ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel);
+        ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
     }
 
     private double AvailablePanelHeight => Math.Max(0, DocumentLayout.ActualHeight - PanelDivider.ActualHeight);

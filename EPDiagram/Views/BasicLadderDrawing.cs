@@ -4,18 +4,25 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using Windows.Foundation;
 using Windows.UI;
 
 namespace EPDiagram.Views;
 
 internal sealed class BasicLadderDrawing
 {
-    private readonly List<(Line Shape, Segment Segment)> marks = [];
+    private const double HitRadius = 10;
+    private const double AnchorDiameter = 8;
+    private readonly List<(Line Shape, Region Region, Mark Mark, double Top, double Bottom)> marks = [];
+    private readonly List<(Region Region, double Top, double Bottom)> rows = [];
+    private (Ellipse Shape, double DocumentX)? anchor;
+    private double gutterWidth;
 
     public void SetHorizontalViewport(double zoom, double offset)
     {
-        foreach (var (shape, segment) in marks)
+        foreach (var (shape, _, mark, _, _) in marks)
         {
+            Segment segment = mark.Segment;
             double x1 = segment.Proximal.X * zoom - offset;
             double x2 = segment.Distal.X * zoom - offset;
             double left = Math.Min(x1, x2);
@@ -23,11 +30,69 @@ internal sealed class BasicLadderDrawing
             shape.X1 = x1 - left;
             shape.X2 = x2 - left;
         }
+
+        if (anchor is { } indicator)
+        {
+            Canvas.SetLeft(indicator.Shape, indicator.DocumentX * zoom - offset - AnchorDiameter / 2);
+        }
     }
 
-    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme)
+    public (Region Region, Mark Mark)? HitMark(Point position)
+    {
+        if (position.X < gutterWidth)
+        {
+            return null;
+        }
+
+        (Region Region, Mark Mark)? nearest = null;
+        double bestDistance = HitRadius * HitRadius;
+        foreach (var (line, region, mark, top, bottom) in marks)
+        {
+            if (position.Y < top || position.Y > bottom)
+            {
+                continue;
+            }
+
+            double dx = line.X2 - line.X1;
+            double dy = line.Y2 - line.Y1;
+            double x = position.X - Canvas.GetLeft(line) - line.X1;
+            double y = position.Y - line.Y1;
+            double length = dx * dx + dy * dy;
+            double fraction = length > 0 ? Math.Clamp((x * dx + y * dy) / length, 0, 1) : 0;
+            double distanceX = x - fraction * dx;
+            double distanceY = y - fraction * dy;
+            double distance = distanceX * distanceX + distanceY * distanceY;
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                nearest = (region, mark);
+            }
+        }
+
+        return nearest;
+    }
+
+    public Region? HitRegion(Point position)
+    {
+        if (position.X >= gutterWidth)
+        {
+            foreach (var (region, top, bottom) in rows)
+            {
+                if (position.Y >= top && position.Y < bottom)
+                {
+                    return region;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme, Action<Region> onLabelTap)
     {
         marks.Clear();
+        rows.Clear();
+        anchor = null;
         surface.Children.Clear();
         double width = surface.ActualWidth;
         double height = surface.ActualHeight;
@@ -38,19 +103,26 @@ internal sealed class BasicLadderDrawing
 
         bool dark = theme == ElementTheme.Dark;
         var ink = new SolidColorBrush(dark ? Colors.Gainsboro : Colors.Black);
-        var gutter = new SolidColorBrush(dark ? Color.FromArgb(255, 43, 43, 43) : Colors.WhiteSmoke);
+        var gutter = new SolidColorBrush(dark
+            ? Color.FromArgb(255, 43, 43, 43)
+            : Color.FromArgb(255, 236, 236, 236));
         var active = new SolidColorBrush(dark
             ? Color.FromArgb(255, 68, 42, 44)
             : Color.FromArgb(255, 248, 231, 232));
         var label = new SolidColorBrush(dark ? Colors.LightSkyBlue : Color.FromArgb(255, 0, 101, 184));
-        double gutterWidth = Math.Clamp(ladder.LeftMargin, 0, width);
+        var activeLabel = new SolidColorBrush(dark
+            ? Color.FromArgb(255, 247, 154, 149)
+            : Color.FromArgb(255, 212, 128, 123));
+        gutterWidth = Math.Clamp(ladder.LeftMargin, 0, width);
         double unit = height / (1 + ladder.Regions.Sum(region => Math.Max(1, (double)region.UnitHeight)));
         double top = unit / 2;
 
         foreach (Region region in ladder.Regions)
         {
             double rowHeight = unit * Math.Max(1, (double)region.UnitHeight);
-            if (ReferenceEquals(region, ladder.ActiveRegion))
+            rows.Add((region, top, top + rowHeight));
+            bool isActive = ReferenceEquals(region, ladder.ActiveRegion);
+            if (isActive)
             {
                 AddAt(surface, new Rectangle { Width = width, Height = rowHeight, Fill = active }, 0, top);
             }
@@ -59,9 +131,17 @@ internal sealed class BasicLadderDrawing
             {
                 var proximal = mark.Segment.Proximal;
                 var distal = mark.Segment.Distal;
+                bool attached = ReferenceEquals(mark, ladder.AttachedMark);
                 Line shape = AddLine(surface, proximal.X, top + proximal.Y * rowHeight,
-                    distal.X, top + distal.Y * rowHeight, ink);
-                marks.Add((shape, mark.Segment));
+                    distal.X, top + distal.Y * rowHeight, attached ? label : ink);
+                marks.Add((shape, region, mark, top, top + rowHeight));
+                if (attached)
+                {
+                    var position = mark.GetAnchorPosition();
+                    var dot = new Ellipse { Width = AnchorDiameter, Height = AnchorDiameter, Fill = label };
+                    AddAt(surface, dot, position.X, top + position.Y * rowHeight - AnchorDiameter / 2);
+                    anchor = (dot, position.X);
+                }
             }
 
             // Paint the fixed gutter over any marks that extend behind it.
@@ -74,12 +154,17 @@ internal sealed class BasicLadderDrawing
                 Child = new TextBlock
                 {
                     Text = region.Name,
-                    Foreground = label,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    Foreground = isActive ? activeLabel : label,
+                    FontWeight = Microsoft.UI.Text.FontWeights.Bold,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     TextAlignment = TextAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
+            };
+            regionLabel.Tapped += (_, args) =>
+            {
+                args.Handled = true;
+                onLabelTap(region);
             };
             AddAt(surface, regionLabel, 0, top);
             AddLine(surface, 0, top, width, top, ink);
