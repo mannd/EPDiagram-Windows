@@ -126,6 +126,7 @@
 
             <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged"
                     Background="Transparent" Tapped="LadderViewport_Tapped"
+                    DoubleTapped="LadderViewport_DoubleTapped"
                     AutomationProperties.Name="Ladder diagram">
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="LadderClip" />

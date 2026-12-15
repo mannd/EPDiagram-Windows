@@ -9,6 +9,10 @@ public sealed class LadderTap
     private readonly Mark? previousMark;
     private readonly Mark? nextMark;
     private readonly bool createsMark;
+    private readonly Mark? deletedMark;
+    private readonly int deletedMarkIndex;
+    private readonly HashSet<Guid>[] deletedMarkReferences = [];
+    private readonly Mark[] connectedMarks = [];
     private readonly Anchor previousAnchor;
     private readonly (Region Region, Region.RegionMode Mode)[] regionModes;
     private readonly (Mark Mark, Mark.MarkMode Mode)[] markModes;
@@ -21,17 +25,29 @@ public sealed class LadderTap
     public static LadderTap InEmptySpace(Ladder ladder, Region region, double documentX) =>
         new(ladder, region, mark: null, emptySpaceX: documentX);
 
-    private LadderTap(Ladder ladder, Region region, Mark? mark, double? emptySpaceX)
+    public static LadderTap DoubleTap(Ladder ladder, Region region, Mark? mark, double documentX) =>
+        new(ladder, region, mark, emptySpaceX: mark is null ? documentX : null, doubleTap: true);
+
+    private LadderTap(Ladder ladder, Region region, Mark? mark, double? emptySpaceX, bool doubleTap = false)
     {
         this.ladder = ladder;
         previousRegion = ladder.ActiveRegion;
         nextRegion = emptySpaceX is null && mark is null && previousRegion == region ? null : region;
         previousMark = ladder.AttachedMark;
-        createsMark = emptySpaceX.HasValue && previousMark is null;
-        nextMark = createsMark ? new Mark(emptySpaceX!.Value) : mark;
+        createsMark = emptySpaceX.HasValue && (doubleTap || previousMark is null || previousRegion != region);
+        deletedMark = doubleTap ? mark : null;
+        nextMark = createsMark ? new Mark(emptySpaceX!.Value) : deletedMark is null ? mark : null;
         previousAnchor = mark?.Anchor ?? Anchor.Middle;
         regionModes = ladder.Regions.Select(item => (item, item.Mode)).ToArray();
         markModes = ladder.AllMarks().Select(mark => (mark, mark.Mode)).ToArray();
+        if (deletedMark is not null)
+        {
+            deletedMarkIndex = region.Marks.IndexOf(deletedMark);
+            deletedMarkReferences = ladder.AllMarks()
+                .SelectMany(item => new[] { item.LinkedMarkIds.Proximal, item.LinkedMarkIds.Middle, item.LinkedMarkIds.Distal })
+                .Where(ids => ids.Contains(deletedMark.Id)).ToArray();
+            connectedMarks = ladder.ConnectedMarks.ToArray();
+        }
     }
 
     public void Apply()
@@ -42,6 +58,12 @@ public sealed class LadderTap
         }
 
         ladder.ActiveRegion = nextRegion;
+        if (deletedMark is not null)
+        {
+            ladder.DeleteMark(deletedMark);
+            return;
+        }
+
         ladder.AttachedMark = nextMark;
         if (nextMark is not null)
         {
@@ -61,6 +83,21 @@ public sealed class LadderTap
         if (createsMark)
         {
             ladder.DeleteMark(nextMark!);
+        }
+
+        if (deletedMark is not null)
+        {
+            Region region = nextRegion!;
+            ladder.AddMark(deletedMark, region, newMark: false);
+            region.Marks.RemoveAt(region.Marks.Count - 1);
+            region.Marks.Insert(deletedMarkIndex, deletedMark);
+            foreach (HashSet<Guid> ids in deletedMarkReferences)
+            {
+                ids.Add(deletedMark.Id);
+            }
+
+            ladder.ConnectedMarks.Clear();
+            ladder.ConnectedMarks.AddRange(connectedMarks);
         }
 
         ladder.ActiveRegion = previousRegion;

@@ -124,7 +124,7 @@ internal sealed class BasicLadderDrawing
             bool isActive = ReferenceEquals(region, ladder.ActiveRegion);
             if (isActive)
             {
-                AddAt(surface, new Rectangle { Width = width, Height = rowHeight, Fill = active }, 0, top);
+                AddAt(surface, new Rectangle { Width = width, Height = rowHeight, Fill = active, IsHitTestVisible = false }, 0, top);
             }
 
             foreach (Mark mark in region.Marks)
@@ -138,7 +138,7 @@ internal sealed class BasicLadderDrawing
                 if (attached)
                 {
                     var position = mark.GetAnchorPosition();
-                    var dot = new Ellipse { Width = AnchorDiameter, Height = AnchorDiameter, Fill = label };
+                    var dot = new Ellipse { Width = AnchorDiameter, Height = AnchorDiameter, Fill = label, IsHitTestVisible = false };
                     AddAt(surface, dot, position.X, top + position.Y * rowHeight - AnchorDiameter / 2);
                     anchor = (dot, position.X);
                 }
@@ -147,6 +147,7 @@ internal sealed class BasicLadderDrawing
             // Paint the fixed gutter over any marks that extend behind it.
             var regionLabel = new Border
             {
+                IsDoubleTapEnabled = false,
                 Width = gutterWidth,
                 Height = rowHeight,
                 Background = gutter,
@@ -191,7 +192,8 @@ internal sealed class BasicLadderDrawing
             X2 = x2,
             Y2 = y2,
             Stroke = stroke,
-            StrokeThickness = 1
+            StrokeThickness = 1,
+            IsHitTestVisible = false
         };
         surface.Children.Add(line);
         return line;

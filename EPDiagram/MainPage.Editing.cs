@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using EPDiagram.Core.Models;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 
@@ -12,13 +14,22 @@ public sealed partial class MainPage
     private readonly Stack<LadderTap> undoEdits = new();
     private readonly Stack<LadderTap> redoEdits = new();
     private LadderTap? savedEdit;
+    private DispatcherQueueTimer? ladderTapTimer;
+    private (Region Region, Mark? Mark, double DocumentX)? pendingLadderTap;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
 
     private LadderTap? CurrentEdit => undoEdits.TryPeek(out var edit) ? edit : null;
 
     private bool CanEdit => !IsFileOperationInProgress && !owner.IsClosing
         && !owner.OwnerApp.IsGlobalFileOperationInProgress;
 
-    private void TapLadderLabel(Region region) => ApplyTap(new LadderTap(diagram.Ladder, region));
+    private void TapLadderLabel(Region region)
+    {
+        FlushPendingLadderTap();
+        ApplyTap(new LadderTap(diagram.Ladder, region));
+    }
 
     private void LadderViewport_Tapped(object sender, TappedRoutedEventArgs e)
     {
@@ -28,15 +39,48 @@ public sealed partial class MainPage
         }
 
         var position = e.GetPosition(LadderViewport);
-        if (ladderDrawing.HitMark(position) is { } hit)
+        FlushPendingLadderTap();
+        var hit = ladderDrawing.HitMark(position);
+        Region? region = hit?.Region ?? ladderDrawing.HitRegion(position);
+        if (region is null)
         {
-            ApplyTap(new LadderTap(diagram.Ladder, hit.Region, hit.Mark));
+            return;
+        }
+
+        // WinUI raises Tapped for the first tap of a DoubleTapped gesture.
+        pendingLadderTap = (region, hit?.Mark, horizontalViewport.ToDocumentX(position.X));
+        if (ladderTapTimer is null)
+        {
+            ladderTapTimer = DispatcherQueue.CreateTimer();
+            ladderTapTimer.IsRepeating = false;
+            ladderTapTimer.Tick += (_, _) => FlushPendingLadderTap();
+        }
+
+        ladderTapTimer.Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime());
+        ladderTapTimer.Start();
+        e.Handled = true;
+    }
+
+    private void LadderViewport_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (pendingLadderTap is { } tap)
+        {
+            pendingLadderTap = null;
+            ladderTapTimer?.Stop();
+            ApplyTap(LadderTap.DoubleTap(diagram.Ladder, tap.Region, tap.Mark, tap.DocumentX));
             e.Handled = true;
         }
-        else if (ladderDrawing.HitRegion(position) is Region region)
+    }
+
+    internal void FlushPendingLadderTap()
+    {
+        if (pendingLadderTap is { } tap)
         {
-            ApplyTap(LadderTap.InEmptySpace(diagram.Ladder, region, horizontalViewport.ToDocumentX(position.X)));
-            e.Handled = true;
+            pendingLadderTap = null;
+            ladderTapTimer?.Stop();
+            ApplyTap(tap.Mark is Mark mark
+                ? new LadderTap(diagram.Ladder, tap.Region, mark)
+                : LadderTap.InEmptySpace(diagram.Ladder, tap.Region, tap.DocumentX));
         }
     }
 
@@ -55,6 +99,7 @@ public sealed partial class MainPage
 
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
+        FlushPendingLadderTap();
         if (CanEdit && undoEdits.TryPop(out var edit))
         {
             edit.Undo();
@@ -65,6 +110,7 @@ public sealed partial class MainPage
 
     private void Redo_Click(object sender, RoutedEventArgs e)
     {
+        FlushPendingLadderTap();
         if (CanEdit && redoEdits.TryPop(out var edit))
         {
             edit.Apply();
