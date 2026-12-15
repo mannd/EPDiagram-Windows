@@ -1,7 +1,7 @@
 namespace EPDiagram.Core.Models;
 
 /// <summary>A reversible Normal mode tap in the ladder.</summary>
-public sealed class LadderTap
+public sealed class LadderTap : ILadderEdit
 {
     private readonly Ladder ladder;
     private readonly Region? previousRegion;

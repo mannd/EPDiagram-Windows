@@ -44,7 +44,7 @@ public partial class App : Application
         MainWindow[] windows = documentWindows.OrderByDescending(window => window == initiatingWindow).ToArray();
         foreach (MainWindow window in windows)
         {
-            window.DocumentPage.FlushPendingLadderTap();
+            window.DocumentPage.PrepareForDocumentCommand();
         }
 
         IsGlobalFileOperationInProgress = true;

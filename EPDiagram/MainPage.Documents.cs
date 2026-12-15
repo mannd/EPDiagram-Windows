@@ -32,7 +32,7 @@ public sealed partial class MainPage
 
     private void NewDiagram_Click(object sender, RoutedEventArgs e)
     {
-        FlushPendingLadderTap();
+        PrepareForDocumentCommand();
         if (!IsFileOperationInProgress && !CanReuseWindow)
         {
             owner.OwnerApp.CreateDocumentWindow().Activate();
@@ -41,7 +41,7 @@ public sealed partial class MainPage
 
     private async void OpenDiagram_Click(object sender, RoutedEventArgs e)
     {
-        FlushPendingLadderTap();
+        PrepareForDocumentCommand();
         if (IsFileOperationInProgress)
         {
             return;
@@ -119,7 +119,7 @@ public sealed partial class MainPage
 
     internal async Task<bool> SaveDiagramAsync(bool saveAs)
     {
-        FlushPendingLadderTap();
+        PrepareForDocumentCommand();
         if (IsFileOperationInProgress)
         {
             return false;
@@ -178,7 +178,7 @@ public sealed partial class MainPage
             }
 
             DiagramAffineTransform writtenTransform = diagram.Transform;
-            LadderTap? writtenEdit = CurrentEdit;
+            ILadderEdit? writtenEdit = CurrentEdit;
             await WriteDiagramAsync(path, DiagramJsonCodec.Write(diagram));
             DocumentPath = path;
             savedTransform = writtenTransform;

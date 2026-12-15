@@ -11,16 +11,16 @@ public sealed partial class MainPage
     private enum EditorMode { Normal, Edit, Connect, Calibrate }
 
     private readonly EditorMode mode = EditorMode.Normal;
-    private readonly Stack<LadderTap> undoEdits = new();
-    private readonly Stack<LadderTap> redoEdits = new();
-    private LadderTap? savedEdit;
+    private readonly Stack<ILadderEdit> undoEdits = new();
+    private readonly Stack<ILadderEdit> redoEdits = new();
+    private ILadderEdit? savedEdit;
     private DispatcherQueueTimer? ladderTapTimer;
     private (Region Region, Mark? Mark, double DocumentX)? pendingLadderTap;
 
     [DllImport("user32.dll")]
     private static extern uint GetDoubleClickTime();
 
-    private LadderTap? CurrentEdit => undoEdits.TryPeek(out var edit) ? edit : null;
+    private ILadderEdit? CurrentEdit => undoEdits.TryPeek(out var edit) ? edit : null;
 
     private bool CanEdit => !IsFileOperationInProgress && !owner.IsClosing
         && !owner.OwnerApp.IsGlobalFileOperationInProgress;
@@ -33,7 +33,7 @@ public sealed partial class MainPage
 
     private void LadderViewport_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!CanEdit || mode != EditorMode.Normal)
+        if (!CanEdit || mode != EditorMode.Normal || suppressDragTap)
         {
             return;
         }
@@ -63,7 +63,7 @@ public sealed partial class MainPage
 
     private void LadderViewport_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (pendingLadderTap is { } tap)
+        if (!suppressDragTap && pendingLadderTap is { } tap)
         {
             pendingLadderTap = null;
             ladderTapTimer?.Stop();
@@ -86,12 +86,17 @@ public sealed partial class MainPage
 
     private void ApplyTap(LadderTap edit)
     {
-        if (!CanEdit || mode != EditorMode.Normal)
+        if (!CanEdit || mode != EditorMode.Normal || markDrag is not null)
         {
             return;
         }
 
         edit.Apply();
+        RecordLadderEdit(edit);
+    }
+
+    private void RecordLadderEdit(ILadderEdit edit)
+    {
         undoEdits.Push(edit);
         redoEdits.Clear();
         RefreshLadderEdit();
@@ -99,7 +104,7 @@ public sealed partial class MainPage
 
     private void Undo_Click(object sender, RoutedEventArgs e)
     {
-        FlushPendingLadderTap();
+        PrepareForDocumentCommand();
         if (CanEdit && undoEdits.TryPop(out var edit))
         {
             edit.Undo();
@@ -110,7 +115,7 @@ public sealed partial class MainPage
 
     private void Redo_Click(object sender, RoutedEventArgs e)
     {
-        FlushPendingLadderTap();
+        PrepareForDocumentCommand();
         if (CanEdit && redoEdits.TryPop(out var edit))
         {
             edit.Apply();

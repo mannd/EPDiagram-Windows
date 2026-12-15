@@ -127,6 +127,9 @@
             <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged"
                     Background="Transparent" Tapped="LadderViewport_Tapped"
                     DoubleTapped="LadderViewport_DoubleTapped"
+                    PointerPressed="LadderDrag_Pressed" PointerMoved="LadderDrag_Moved"
+                    PointerReleased="LadderDrag_Released" PointerCanceled="LadderDrag_Cancelled"
+                    PointerCaptureLost="LadderDrag_Cancelled"
                     AutomationProperties.Name="Ladder diagram">
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="LadderClip" />

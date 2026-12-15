@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        DocumentPage.FlushPendingLadderTap();
+        DocumentPage.PrepareForDocumentCommand();
         if (!OwnerApp.IsGlobalFileOperationInProgress && !closing
             && !DocumentPage.IsFileOperationInProgress && !DocumentPage.HasUnsavedChanges)
         {
@@ -54,7 +54,7 @@ public sealed partial class MainWindow : Window
 
     internal async Task RequestCloseAsync()
     {
-        DocumentPage.FlushPendingLadderTap();
+        DocumentPage.PrepareForDocumentCommand();
         if (OwnerApp.IsGlobalFileOperationInProgress || closing || DocumentPage.IsFileOperationInProgress)
         {
             return;

@@ -15,7 +15,7 @@ internal sealed class BasicLadderDrawing
     private const double AnchorDiameter = 8;
     private readonly List<(Line Shape, Region Region, Mark Mark, double Top, double Bottom)> marks = [];
     private readonly List<(Region Region, double Top, double Bottom)> rows = [];
-    private (Ellipse Shape, double DocumentX)? anchor;
+    private (Ellipse Shape, Mark Mark, double Top, double Height)? anchor;
     private double gutterWidth;
 
     public void SetHorizontalViewport(double zoom, double offset)
@@ -33,18 +33,35 @@ internal sealed class BasicLadderDrawing
 
         if (anchor is { } indicator)
         {
-            Canvas.SetLeft(indicator.Shape, indicator.DocumentX * zoom - offset - AnchorDiameter / 2);
+            Canvas.SetLeft(indicator.Shape, indicator.Mark.GetAnchorPosition().X * zoom - offset - AnchorDiameter / 2);
         }
     }
 
-    public (Region Region, Mark Mark)? HitMark(Point position)
+    public void UpdateMarkGeometry(double zoom, double offset)
+    {
+        foreach (var (shape, _, mark, top, bottom) in marks)
+        {
+            shape.Y1 = top + mark.Segment.Proximal.Y * (bottom - top);
+            shape.Y2 = top + mark.Segment.Distal.Y * (bottom - top);
+        }
+
+        if (anchor is { } indicator)
+        {
+            Canvas.SetTop(indicator.Shape, indicator.Top + indicator.Mark.GetAnchorPosition().Y
+                * indicator.Height - AnchorDiameter / 2);
+        }
+
+        SetHorizontalViewport(zoom, offset);
+    }
+
+    public (Region Region, Mark Mark, double RowHeight)? HitMark(Point position)
     {
         if (position.X < gutterWidth)
         {
             return null;
         }
 
-        (Region Region, Mark Mark)? nearest = null;
+        (Region Region, Mark Mark, double RowHeight)? nearest = null;
         double bestDistance = HitRadius * HitRadius;
         foreach (var (line, region, mark, top, bottom) in marks)
         {
@@ -65,7 +82,7 @@ internal sealed class BasicLadderDrawing
             if (distance < bestDistance)
             {
                 bestDistance = distance;
-                nearest = (region, mark);
+                nearest = (region, mark, bottom - top);
             }
         }
 
@@ -140,7 +157,7 @@ internal sealed class BasicLadderDrawing
                     var position = mark.GetAnchorPosition();
                     var dot = new Ellipse { Width = AnchorDiameter, Height = AnchorDiameter, Fill = label, IsHitTestVisible = false };
                     AddAt(surface, dot, position.X, top + position.Y * rowHeight - AnchorDiameter / 2);
-                    anchor = (dot, position.X);
+                    anchor = (dot, mark, top, rowHeight);
                 }
             }
 
