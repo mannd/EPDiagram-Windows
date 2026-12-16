@@ -37,6 +37,7 @@ public sealed partial class MainPage : Page
 
     private void DisplayDiagram(Diagram loaded, BitmapImage? bitmap)
     {
+        cursorMovement = Movement.Horizontal;
         RotationToolbar.Visibility = Visibility.Collapsed;
         RotateMenuItem.IsEnabled = bitmap is not null;
         EcgViewport.LayoutUpdated -= RestoreEcgViewport;
@@ -101,6 +102,7 @@ public sealed partial class MainPage : Page
                 transform.Tx, transform.Ty)
         };
         UpdateEcgInset();
+        DrawCursor();
     }
 
     private void ShowRotation_Click(object sender, RoutedEventArgs e) =>
@@ -162,6 +164,7 @@ public sealed partial class MainPage : Page
         }
 
         UpdateEcgInset();
+        DrawCursor();
     }
 
     private void UpdateEcgInset()
@@ -228,6 +231,7 @@ public sealed partial class MainPage : Page
 
         ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel);
         ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+        DrawCursor();
     }
 
     private double AvailablePanelHeight => Math.Max(0, DocumentLayout.ActualHeight - PanelDivider.ActualHeight);

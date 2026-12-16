@@ -15,7 +15,7 @@ internal sealed class BasicLadderDrawing
     private const double AnchorDiameter = 8;
     private readonly List<(Line Shape, Region Region, Mark Mark, double Top, double Bottom)> marks = [];
     private readonly List<(Region Region, double Top, double Bottom)> rows = [];
-    private (Ellipse Shape, Mark Mark, double Top, double Height)? anchor;
+    private (Ellipse Shape, Mark Mark, Region Region, double Top, double Height)? anchor;
     private double gutterWidth;
 
     public void SetHorizontalViewport(double zoom, double offset)
@@ -41,8 +41,9 @@ internal sealed class BasicLadderDrawing
     {
         foreach (var (shape, _, mark, top, bottom) in marks)
         {
-            shape.Y1 = top + mark.Segment.Proximal.Y * (bottom - top);
-            shape.Y2 = top + mark.Segment.Distal.Y * (bottom - top);
+            Segment visible = mark.Segment.Normalized();
+            shape.Y1 = top + visible.Proximal.Y * (bottom - top);
+            shape.Y2 = top + visible.Distal.Y * (bottom - top);
         }
 
         if (anchor is { } indicator)
@@ -90,6 +91,16 @@ internal sealed class BasicLadderDrawing
     }
 
     public Region? HitRegion(Point position) => HitRow(position)?.Region;
+
+    public (Region Region, double Height, double AnchorY)? GetAttachedAnchor()
+    {
+        if (anchor is not { } indicator)
+        {
+            return null;
+        }
+
+        return (indicator.Region, indicator.Height, indicator.Top + indicator.Mark.GetAnchorPosition().Y * indicator.Height);
+    }
 
     public (Region Region, double Top, double Height)? HitRow(Point position)
     {
@@ -148,8 +159,9 @@ internal sealed class BasicLadderDrawing
 
             foreach (Mark mark in region.Marks)
             {
-                var proximal = mark.Segment.Proximal;
-                var distal = mark.Segment.Distal;
+                Segment visible = mark.Segment.Normalized();
+                var proximal = visible.Proximal;
+                var distal = visible.Distal;
                 bool attached = ReferenceEquals(mark, ladder.AttachedMark);
                 Line shape = AddLine(surface, proximal.X, top + proximal.Y * rowHeight,
                     distal.X, top + distal.Y * rowHeight, attached ? label : ink);
@@ -159,7 +171,7 @@ internal sealed class BasicLadderDrawing
                     var position = mark.GetAnchorPosition();
                     var dot = new Ellipse { Width = AnchorDiameter, Height = AnchorDiameter, Fill = label, IsHitTestVisible = false };
                     AddAt(surface, dot, position.X, top + position.Y * rowHeight - AnchorDiameter / 2);
-                    anchor = (dot, mark, top, rowHeight);
+                    anchor = (dot, mark, region, top, rowHeight);
                 }
             }
 

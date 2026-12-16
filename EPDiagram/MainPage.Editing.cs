@@ -47,8 +47,14 @@ public sealed partial class MainPage
             return;
         }
 
+        QueueLadderTap(region, hit?.Mark, horizontalViewport.ToDocumentX(position.X));
+        e.Handled = true;
+    }
+
+    private void QueueLadderTap(Region region, Mark? mark, double documentX)
+    {
         // WinUI raises Tapped for the first tap of a DoubleTapped gesture.
-        pendingLadderTap = (region, hit?.Mark, horizontalViewport.ToDocumentX(position.X));
+        pendingLadderTap = (region, mark, documentX);
         if (ladderTapTimer is null)
         {
             ladderTapTimer = DispatcherQueue.CreateTimer();
@@ -58,7 +64,6 @@ public sealed partial class MainPage
 
         ladderTapTimer.Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime());
         ladderTapTimer.Start();
-        e.Handled = true;
     }
 
     private void LadderViewport_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)

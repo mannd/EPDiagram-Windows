@@ -95,7 +95,7 @@
                           IsHorizontalRailEnabled="False" IsVerticalRailEnabled="False"
                           HorizontalContentAlignment="Left" VerticalContentAlignment="Top"
                           ZoomMode="Enabled" MinZoomFactor="0.2" MaxZoomFactor="7"
-                          ViewChanged="EcgViewport_ViewChanged"
+                          ViewChanged="EcgViewport_ViewChanged" Tapped="EcgViewport_Tapped"
                           AutomationProperties.Name="ECG image">
                 <ScrollViewer.ContextFlyout>
                     <MenuFlyout>
@@ -134,6 +134,23 @@
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="LadderClip" />
                 </Canvas.Clip>
+            </Canvas>
+
+            <Canvas x:Name="CursorOverlay" Grid.RowSpan="3">
+                <Canvas.Clip>
+                    <RectangleGeometry x:Name="CursorClip" />
+                </Canvas.Clip>
+                <Line x:Name="CursorLine" Stroke="{ThemeResource SystemControlForegroundAccentBrush}"
+                      StrokeThickness="1.5" IsHitTestVisible="False" Visibility="Collapsed" />
+                <Ellipse x:Name="CursorCircle" Width="36" Height="36"
+                         Stroke="{ThemeResource SystemControlForegroundAccentBrush}"
+                         StrokeThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
+                <Border x:Name="CursorHandle" Background="Transparent" Visibility="Collapsed"
+                        AutomationProperties.Name="Attached mark cursor"
+                        Tapped="Cursor_Tapped" DoubleTapped="LadderViewport_DoubleTapped"
+                        PointerPressed="Cursor_Pressed" PointerMoved="LadderDrag_Moved"
+                        PointerReleased="LadderDrag_Released" PointerCanceled="LadderDrag_Cancelled"
+                        PointerCaptureLost="LadderDrag_Cancelled" />
             </Canvas>
 
         </Grid>

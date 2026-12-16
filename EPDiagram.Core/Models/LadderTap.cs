@@ -25,16 +25,20 @@ public sealed class LadderTap : ILadderEdit
     public static LadderTap InEmptySpace(Ladder ladder, Region region, double documentX) =>
         new(ladder, region, mark: null, emptySpaceX: documentX);
 
+    public static LadderTap OnImage(Ladder ladder, Region region, double documentX) =>
+        new(ladder, region, mark: null, emptySpaceX: documentX, imageTap: true);
+
     public static LadderTap DoubleTap(Ladder ladder, Region region, Mark? mark, double documentX) =>
         new(ladder, region, mark, emptySpaceX: mark is null ? documentX : null, doubleTap: true);
 
-    private LadderTap(Ladder ladder, Region region, Mark? mark, double? emptySpaceX, bool doubleTap = false)
+    private LadderTap(Ladder ladder, Region region, Mark? mark, double? emptySpaceX,
+        bool doubleTap = false, bool imageTap = false)
     {
         this.ladder = ladder;
         previousRegion = ladder.ActiveRegion;
         nextRegion = emptySpaceX is null && mark is null && previousRegion == region ? null : region;
         previousMark = ladder.AttachedMark;
-        createsMark = emptySpaceX.HasValue && (doubleTap || previousMark is null || previousRegion != region);
+        createsMark = emptySpaceX.HasValue && (doubleTap || previousMark is null || (!imageTap && previousRegion != region));
         deletedMark = doubleTap ? mark : null;
         nextMark = createsMark ? new Mark(emptySpaceX!.Value) : deletedMark is null ? mark : null;
         previousAnchor = mark?.Anchor ?? Anchor.Middle;

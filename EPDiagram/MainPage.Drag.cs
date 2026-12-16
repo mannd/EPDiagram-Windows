@@ -1,5 +1,6 @@
 using EPDiagram.Core.Geometry;
 using EPDiagram.Core.Models;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 
@@ -8,10 +9,11 @@ namespace EPDiagram;
 public sealed partial class MainPage
 {
     private const double MarkDragThreshold = 6;
-    private (uint PointerId, Point Start, Region Region, double RowTop, double RowHeight, Mark? Mark)? dragPress;
+    private (UIElement Target, uint PointerId, Point Start, Region Region, double RowTop, double RowHeight, Mark? Mark)? dragPress;
     private LadderMarkDrag? markDrag;
     private LadderMarkCreation? markCreation;
     private bool suppressDragTap;
+    private double dragStartCircleY;
 
     private void LadderDrag_Pressed(object sender, PointerRoutedEventArgs e)
     {
@@ -35,7 +37,7 @@ public sealed partial class MainPage
             return;
         }
 
-        dragPress = (e.Pointer.PointerId, pointer.Position, row.Region, row.Top, row.Height, mark);
+        dragPress = (LadderViewport, e.Pointer.PointerId, pointer.Position, row.Region, row.Top, row.Height, mark);
     }
 
     private void LadderDrag_Moved(object sender, PointerRoutedEventArgs e)
@@ -55,6 +57,7 @@ public sealed partial class MainPage
                 return;
             }
 
+            cursorHoldTimer?.Stop();
             FlushPendingLadderTap();
             if (!CanEdit || (press.Mark is not null && !ReferenceEquals(press.Mark, diagram.Ladder.AttachedMark)))
             {
@@ -65,7 +68,10 @@ public sealed partial class MainPage
             suppressDragTap = true;
             if (press.Mark is Mark mark)
             {
-                markDrag = new LadderMarkDrag(diagram.Ladder, mark);
+                bool allowVerticalOverflow = ReferenceEquals(press.Target, CursorHandle)
+                    && cursorMovement == Movement.Omnidirectional;
+                markDrag = new LadderMarkDrag(diagram.Ladder, mark, allowVerticalOverflow);
+                dragStartCircleY = ClampCursorCircleY(cursorCircleY);
             }
             else
             {
@@ -79,7 +85,14 @@ public sealed partial class MainPage
 
         if (markDrag is not null)
         {
-            markDrag.Preview(new DiagramPoint(dx / horizontalViewport.Zoom, dy / press.RowHeight));
+            bool fromCursor = ReferenceEquals(press.Target, CursorHandle);
+            bool horizontalCursor = fromCursor && cursorMovement == Movement.Horizontal;
+            markDrag.Preview(new DiagramPoint(dx / horizontalViewport.Zoom,
+                horizontalCursor ? 0 : dy / press.RowHeight));
+            if (fromCursor && !horizontalCursor)
+            {
+                cursorCircleY = ClampCursorCircleY(dragStartCircleY + dy);
+            }
         }
         else if (ladderDrawing.HitRow(position)?.Region == press.Region)
         {
@@ -87,6 +100,7 @@ public sealed partial class MainPage
                 (position.Y - press.RowTop) / press.RowHeight));
         }
         ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+        DrawCursor();
         e.Handled = true;
     }
 
@@ -97,6 +111,7 @@ public sealed partial class MainPage
             return;
         }
 
+        cursorHoldTimer?.Stop();
         LadderDrag_Moved(sender, e);
 
         LadderMarkDrag? completed = markDrag;
@@ -104,7 +119,7 @@ public sealed partial class MainPage
         markDrag = null;
         markCreation = null;
         dragPress = null;
-        LadderViewport.ReleasePointerCapture(e.Pointer);
+        press.Target.ReleasePointerCapture(e.Pointer);
         if (completed?.Commit() == true)
         {
             RecordLadderEdit(completed);
@@ -132,6 +147,7 @@ public sealed partial class MainPage
 
     private void CancelLadderDrag()
     {
+        cursorHoldTimer?.Stop();
         if (markCreation is { } creation)
         {
             creation.Undo();
@@ -142,14 +158,20 @@ public sealed partial class MainPage
         if (markDrag is { } drag)
         {
             drag.Undo();
+            if (ReferenceEquals(dragPress?.Target, CursorHandle) && cursorMovement == Movement.Omnidirectional)
+            {
+                cursorCircleY = dragStartCircleY;
+            }
+
             markDrag = null;
             ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+            DrawCursor();
         }
 
-        if (dragPress.HasValue)
+        if (dragPress is { } press)
         {
             dragPress = null;
-            LadderViewport.ReleasePointerCaptures();
+            press.Target.ReleasePointerCaptures();
         }
     }
 

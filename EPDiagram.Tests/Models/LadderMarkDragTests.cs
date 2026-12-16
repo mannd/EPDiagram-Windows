@@ -8,6 +8,28 @@ namespace EPDiagram.Tests.Models;
 public sealed class LadderMarkDragTests
 {
     [TestMethod]
+    public void OmnidirectionalCursorCanMoveFullHeightMarkThroughEitherBoundary()
+    {
+        var ladder = Ladder.DefaultLadder();
+        Mark mark = ladder.AddMark(10, ladder.RegionAt(0));
+        var original = mark.Segment;
+        var drag = new LadderMarkDrag(ladder, mark, allowVerticalOverflow: true);
+
+        drag.Preview(new DiagramPoint(0, 0.25));
+        Assert.AreEqual(new Segment(new(10, 0.25), new(10, 1.25)), mark.Segment);
+        Assert.AreEqual(new Segment(new(10, 0.25), new(10, 1)), mark.Segment.Normalized());
+        Assert.AreEqual(new DiagramPoint(10, 0.625), mark.GetAnchorPosition());
+
+        drag.Preview(new DiagramPoint(0, -0.25));
+        Assert.AreEqual(new Segment(new(10, 0), new(10, 0.75)), mark.Segment.Normalized());
+        Assert.IsTrue(drag.Commit());
+        drag.Undo();
+        Assert.AreEqual(original, mark.Segment);
+        drag.Apply();
+        Assert.AreEqual(new Segment(new(10, -0.25), new(10, 0.75)), mark.Segment);
+    }
+
+    [TestMethod]
     [DataRow(Anchor.Proximal, 15.0, 0.375, 30.0, 0.75)]
     [DataRow(Anchor.Distal, 10.0, 0.25, 35.0, 0.875)]
     [DataRow(Anchor.Middle, 15.0, 0.375, 35.0, 0.875)]

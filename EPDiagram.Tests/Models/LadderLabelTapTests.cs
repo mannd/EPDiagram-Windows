@@ -8,6 +8,27 @@ namespace EPDiagram.Tests.Models;
 public sealed class LadderLabelTapTests
 {
     [TestMethod]
+    public void ImageTapCreatesAnAttachedMarkAndTheNextBackgroundTapDetachesIt()
+    {
+        var ladder = Ladder.DefaultLadder();
+        Region region = ladder.RegionAt(0);
+        var add = LadderTap.OnImage(ladder, region, 42);
+        add.Apply();
+        Mark mark = region.Marks.Single();
+        Assert.AreSame(mark, ladder.AttachedMark);
+        Assert.AreEqual(42, mark.Segment.Proximal.X);
+
+        var detach = LadderTap.OnImage(ladder, region, 50);
+        detach.Apply();
+        Assert.IsNull(ladder.AttachedMark);
+        Assert.AreSame(mark, region.Marks.Single());
+        detach.Undo();
+        Assert.AreSame(mark, ladder.AttachedMark);
+        add.Undo();
+        Assert.AreEqual(0, region.Marks.Count);
+    }
+
+    [TestMethod]
     public void DoubleTapDeletesOnlyTheHitMarkAndUndoRestoresItsReferences()
     {
         var ladder = Ladder.DefaultLadder();

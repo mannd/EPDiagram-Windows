@@ -8,14 +8,16 @@ public sealed class LadderMarkDrag : ILadderEdit
     private readonly Ladder ladder;
     private readonly Mark mark;
     private readonly Anchor anchor;
+    private readonly bool allowVerticalOverflow;
     private readonly (Mark Mark, Segment Segment)[] before;
     private (Mark Mark, Segment Segment)[] after = [];
 
-    public LadderMarkDrag(Ladder ladder, Mark mark)
+    public LadderMarkDrag(Ladder ladder, Mark mark, bool allowVerticalOverflow = false)
     {
         this.ladder = ladder;
         this.mark = mark;
         anchor = mark.Anchor;
+        this.allowVerticalOverflow = allowVerticalOverflow;
         before = [(mark, mark.Segment), .. ladder.Lookup(mark.LinkedMarkIds.AllMarkIds)
             .Where(link => link != mark).Select(link => (link, link.Segment))];
     }
@@ -59,14 +61,24 @@ public sealed class LadderMarkDrag : ILadderEdit
         }
     }
 
-    private static DiagramPoint MoveEndpoint(DiagramPoint point, DiagramPoint delta) =>
-        new(point.X + delta.X, Math.Clamp(point.Y + delta.Y, Math.Min(0, point.Y), Math.Max(1, point.Y)));
+    private DiagramPoint MoveEndpoint(DiagramPoint point, DiagramPoint delta)
+    {
+        double y = point.Y + delta.Y;
+        if (!allowVerticalOverflow)
+        {
+            y = Math.Clamp(y, Math.Min(0, point.Y), Math.Max(1, point.Y));
+        }
 
-    private static Segment TranslateSegment(Segment segment, DiagramPoint delta)
+        return new DiagramPoint(point.X + delta.X, y);
+    }
+
+    private Segment TranslateSegment(Segment segment, DiagramPoint delta)
     {
         double minY = Math.Min(segment.Proximal.Y, segment.Distal.Y);
         double maxY = Math.Max(segment.Proximal.Y, segment.Distal.Y);
-        double dy = Math.Clamp(delta.Y, Math.Min(0, -minY), Math.Max(0, 1 - maxY));
+        double dy = allowVerticalOverflow
+            ? delta.Y
+            : Math.Clamp(delta.Y, Math.Min(0, -minY), Math.Max(0, 1 - maxY));
         return new Segment(
             new(segment.Proximal.X + delta.X, segment.Proximal.Y + dy),
             new(segment.Distal.X + delta.X, segment.Distal.Y + dy));
