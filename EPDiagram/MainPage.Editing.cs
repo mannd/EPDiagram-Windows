@@ -86,7 +86,7 @@ public sealed partial class MainPage
 
     private void ApplyTap(LadderTap edit)
     {
-        if (!CanEdit || mode != EditorMode.Normal || markDrag is not null)
+        if (!CanEdit || mode != EditorMode.Normal || markDrag is not null || markCreation is not null)
         {
             return;
         }

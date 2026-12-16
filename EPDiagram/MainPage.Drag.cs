@@ -8,8 +8,9 @@ namespace EPDiagram;
 public sealed partial class MainPage
 {
     private const double MarkDragThreshold = 6;
-    private (uint PointerId, Point Start, double RowHeight, Mark Mark)? dragPress;
+    private (uint PointerId, Point Start, Region Region, double RowTop, double RowHeight, Mark? Mark)? dragPress;
     private LadderMarkDrag? markDrag;
+    private LadderMarkCreation? markCreation;
     private bool suppressDragTap;
 
     private void LadderDrag_Pressed(object sender, PointerRoutedEventArgs e)
@@ -22,14 +23,19 @@ public sealed partial class MainPage
         suppressDragTap = false;
         var pointer = e.GetCurrentPoint(LadderViewport);
         if (!CanEdit || mode != EditorMode.Normal || !pointer.Properties.IsLeftButtonPressed
-            || ladderDrawing.HitMark(pointer.Position) is not { } hit
-            || !ReferenceEquals(hit.Mark, diagram.Ladder.AttachedMark)
+            || ladderDrawing.HitRow(pointer.Position) is not { } row)
+        {
+            return;
+        }
+
+        Mark? mark = ladderDrawing.HitMark(pointer.Position)?.Mark;
+        if ((mark is not null && !ReferenceEquals(mark, diagram.Ladder.AttachedMark))
             || !LadderViewport.CapturePointer(e.Pointer))
         {
             return;
         }
 
-        dragPress = (e.Pointer.PointerId, pointer.Position, hit.RowHeight, hit.Mark);
+        dragPress = (e.Pointer.PointerId, pointer.Position, row.Region, row.Top, row.Height, mark);
     }
 
     private void LadderDrag_Moved(object sender, PointerRoutedEventArgs e)
@@ -42,7 +48,7 @@ public sealed partial class MainPage
         Point position = e.GetCurrentPoint(LadderViewport).Position;
         double dx = position.X - press.Start.X;
         double dy = position.Y - press.Start.Y;
-        if (markDrag is null)
+        if (markDrag is null && markCreation is null)
         {
             if (double.Hypot(dx, dy) < MarkDragThreshold)
             {
@@ -50,17 +56,36 @@ public sealed partial class MainPage
             }
 
             FlushPendingLadderTap();
-            if (!CanEdit || !ReferenceEquals(press.Mark, diagram.Ladder.AttachedMark))
+            if (!CanEdit || (press.Mark is not null && !ReferenceEquals(press.Mark, diagram.Ladder.AttachedMark)))
             {
                 CancelLadderDrag();
                 return;
             }
 
-            markDrag = new LadderMarkDrag(diagram.Ladder, press.Mark);
             suppressDragTap = true;
+            if (press.Mark is Mark mark)
+            {
+                markDrag = new LadderMarkDrag(diagram.Ladder, mark);
+            }
+            else
+            {
+                var start = new DiagramPoint(horizontalViewport.ToDocumentX(press.Start.X),
+                    (press.Start.Y - press.RowTop) / press.RowHeight);
+                markCreation = new LadderMarkCreation(diagram.Ladder, press.Region, start);
+                markCreation.Apply();
+                DrawLadder();
+            }
         }
 
-        markDrag.Preview(new DiagramPoint(dx / horizontalViewport.Zoom, dy / press.RowHeight));
+        if (markDrag is not null)
+        {
+            markDrag.Preview(new DiagramPoint(dx / horizontalViewport.Zoom, dy / press.RowHeight));
+        }
+        else if (ladderDrawing.HitRow(position)?.Region == press.Region)
+        {
+            markCreation!.Preview(new DiagramPoint(horizontalViewport.ToDocumentX(position.X),
+                (position.Y - press.RowTop) / press.RowHeight));
+        }
         ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
         e.Handled = true;
     }
@@ -72,18 +97,28 @@ public sealed partial class MainPage
             return;
         }
 
-        if (markDrag is not null)
-        {
-            LadderDrag_Moved(sender, e);
-        }
+        LadderDrag_Moved(sender, e);
 
         LadderMarkDrag? completed = markDrag;
+        LadderMarkCreation? created = markCreation;
         markDrag = null;
+        markCreation = null;
         dragPress = null;
         LadderViewport.ReleasePointerCapture(e.Pointer);
         if (completed?.Commit() == true)
         {
             RecordLadderEdit(completed);
+        }
+        else if (created is not null)
+        {
+            if (created.Commit())
+            {
+                RecordLadderEdit(created);
+            }
+            else
+            {
+                DrawLadder();
+            }
         }
     }
 
@@ -97,6 +132,13 @@ public sealed partial class MainPage
 
     private void CancelLadderDrag()
     {
+        if (markCreation is { } creation)
+        {
+            creation.Undo();
+            markCreation = null;
+            DrawLadder();
+        }
+
         if (markDrag is { } drag)
         {
             drag.Undo();

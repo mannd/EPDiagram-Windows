@@ -89,7 +89,9 @@ internal sealed class BasicLadderDrawing
         return nearest;
     }
 
-    public Region? HitRegion(Point position)
+    public Region? HitRegion(Point position) => HitRow(position)?.Region;
+
+    public (Region Region, double Top, double Height)? HitRow(Point position)
     {
         if (position.X >= gutterWidth)
         {
@@ -97,7 +99,7 @@ internal sealed class BasicLadderDrawing
             {
                 if (position.Y >= top && position.Y < bottom)
                 {
-                    return region;
+                    return (region, top, bottom - top);
                 }
             }
         }
