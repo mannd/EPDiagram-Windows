@@ -112,6 +112,7 @@ public sealed partial class MainPage
                 (position.Y - press.RowTop) / press.RowHeight));
         }
         ladderDrawing.UpdateMarkGeometry(horizontalViewport);
+        ScheduleIntervalRefresh();
         DrawCursor();
         e.Handled = true;
     }
@@ -188,6 +189,7 @@ public sealed partial class MainPage
 
             markDrag = null;
             ladderDrawing.UpdateMarkGeometry(horizontalViewport);
+            ScheduleIntervalRefresh();
             DrawCursor();
         }
 

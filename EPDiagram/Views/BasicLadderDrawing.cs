@@ -10,15 +10,19 @@ using Windows.UI;
 
 namespace EPDiagram.Views;
 
-internal sealed class BasicLadderDrawing
+internal sealed partial class BasicLadderDrawing
 {
     private const double HitRadius = 10;
     private const double AnchorDiameter = 8;
     private const double BlockWidth = 20;
+    private const double MeasurementOffset = 13;
+    private const double MeasurementLineHeight = 18;
     private readonly List<(Line Shape, Region Region, Mark Mark, double Top, double Bottom)> marks = [];
     private readonly List<(Line Shape, Mark Mark, double Top, double Height)> blocks = [];
+    private readonly List<(TextBlock Text, Mark Mark, double Top, double Height)> conductionLabels = [];
     private readonly List<(Region Region, double Top, double Bottom)> rows = [];
     private (Ellipse Shape, Mark Mark, Region Region, double Top, double Height)? anchor;
+    private Calibration? measurementCalibration;
     private double gutterWidth;
 
     public void SetHorizontalViewport(DiagramHorizontalViewport viewport)
@@ -43,6 +47,16 @@ internal sealed class BasicLadderDrawing
         {
             Canvas.SetLeft(shape, viewport.ToViewportX(BlockPoint(mark).X) - BlockWidth / 2);
         }
+
+        foreach (var (text, mark, _, _) in conductionLabels)
+        {
+            double x = viewport.ToViewportX(mark.Segment.Midpoint.X) + MeasurementOffset;
+            Canvas.SetLeft(text, x);
+            text.Visibility = x > gutterWidth && viewport.ToViewportX(mark.Segment.LatestPoint.X) > gutterWidth
+                && text.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        PositionIntervalLabels(viewport);
     }
 
     public void UpdateMarkGeometry(DiagramHorizontalViewport viewport)
@@ -63,6 +77,11 @@ internal sealed class BasicLadderDrawing
         foreach (var (shape, mark, top, height) in blocks)
         {
             Canvas.SetTop(shape, top + BlockPoint(mark).Y * height);
+        }
+
+        foreach (var (text, mark, top, height) in conductionLabels)
+        {
+            UpdateConductionLabel(text, mark, top, height);
         }
 
         SetHorizontalViewport(viewport);
@@ -147,13 +166,16 @@ internal sealed class BasicLadderDrawing
     public IEnumerable<Region> RowsIntersecting(double top, double bottom) =>
         rows.Where(row => row.Top <= bottom && row.Bottom >= top).Select(row => row.Region);
 
-    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme, Action<Region> onLabelTap,
+    public void Draw(Canvas surface, Ladder ladder, Calibration calibration, ElementTheme theme, Action<Region> onLabelTap,
         IReadOnlySet<Mark>? selection = null, IReadOnlySet<Region>? selectedRegions = null,
         IReadOnlySet<Mark>? connections = null)
     {
         marks.Clear();
         blocks.Clear();
+        conductionLabels.Clear();
+        measurementCalibration = calibration;
         rows.Clear();
+        intervalRows.Clear();
         anchor = null;
         surface.Children.Clear();
         double width = surface.ActualWidth;
@@ -218,6 +240,22 @@ internal sealed class BasicLadderDrawing
                     AddAt(surface, dot, position.X, top + position.Y * rowHeight - AnchorDiameter / 2);
                     anchor = (dot, mark, region, top, rowHeight);
                 }
+
+                if (calibration.IsCalibrated)
+                {
+                    var text = new TextBlock
+                    {
+                        FontSize = 15,
+                        FontWeight = Microsoft.UI.Text.FontWeights.Medium,
+                        LineHeight = MeasurementLineHeight,
+                        LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                        Foreground = ink,
+                        IsHitTestVisible = false
+                    };
+                    surface.Children.Add(text);
+                    UpdateConductionLabel(text, mark, top, rowHeight);
+                    conductionLabels.Add((text, mark, top, rowHeight));
+                }
             }
 
             // Paint the fixed gutter over any marks that extend behind it.
@@ -250,6 +288,22 @@ internal sealed class BasicLadderDrawing
         }
 
         AddLine(surface, 0, top, width, top, ink);
+        intervalSurface = surface;
+        intervalInk = ink;
+        RefreshIntervals();
+    }
+
+    private void UpdateConductionLabel(TextBlock text, Mark mark, double top, double height)
+    {
+        string value = measurementCalibration?.ConductionTime(mark.Segment)?.ToString() ?? string.Empty;
+        if (text.Text != value)
+        {
+            text.Text = value;
+        }
+
+        // Use the visible midpoint for positioning, while the value uses the full horizontal span.
+        double centerY = top + mark.Segment.Normalized().Midpoint.Y * height;
+        Canvas.SetTop(text, centerY - MeasurementLineHeight / 2);
     }
 
     private static DiagramPoint BlockPoint(Mark mark)

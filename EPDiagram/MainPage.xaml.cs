@@ -30,15 +30,18 @@ public sealed partial class MainPage : Page
     private uint? dividerPointerId;
     private double dragStartY;
     private double dragStartHeight;
+    private bool intervalRefreshQueued;
 
     public MainPage()
     {
         InitializeComponent();
         ActualThemeChanged += (_, _) => DrawLadder();
+        Unloaded += (_, _) => CancelIntervalRefresh();
     }
 
     private void DisplayDiagram(Diagram loaded, BitmapImage? bitmap)
     {
+        ladderDrawing.ClearIntervalCache();
         pendingEcgScroll = null;
         SetEditorMode(EditorMode.Normal);
         cursorMovement = Movement.Horizontal;
@@ -285,11 +288,36 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel,
+        CancelIntervalRefresh();
+        ladderDrawing.Draw(LadderViewport, current.Ladder, current.Calibration, ActualTheme, TapLadderLabel,
             mode == EditorMode.Edit ? editMarks : null, mode == EditorMode.Edit ? editRegions : null,
             mode == EditorMode.Connect ? connectHighlights : null);
         ladderDrawing.SetHorizontalViewport(horizontalViewport);
         DrawCursor();
+    }
+
+    private void ScheduleIntervalRefresh()
+    {
+        if (!intervalRefreshQueued && diagram.Calibration.IsCalibrated)
+        {
+            intervalRefreshQueued = true;
+            CompositionTarget.Rendering += RefreshIntervalsOnFrame;
+        }
+    }
+
+    private void RefreshIntervalsOnFrame(object? sender, object e)
+    {
+        CancelIntervalRefresh();
+        ladderDrawing.RefreshIntervals(horizontalViewport);
+    }
+
+    private void CancelIntervalRefresh()
+    {
+        if (intervalRefreshQueued)
+        {
+            CompositionTarget.Rendering -= RefreshIntervalsOnFrame;
+            intervalRefreshQueued = false;
+        }
     }
 
     private double AvailablePanelHeight => Math.Max(0, DocumentLayout.ActualHeight - PanelDivider.ActualHeight);

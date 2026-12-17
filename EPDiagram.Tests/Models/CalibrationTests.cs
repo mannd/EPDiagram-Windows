@@ -60,4 +60,21 @@ public sealed class CalibrationTests
         Assert.AreEqual(3.389766803533421, calibration.OriginalCalFactor);
         Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(json), JsonSerializer.SerializeToNode(calibration)));
     }
+
+    [TestMethod]
+    [DataRow(0.0, 0L)]
+    [DataRow(0.249, 0L)]
+    [DataRow(0.25, 1L)]
+    [DataRow(-2.75, 6L)]
+    public void ConductionTimeUsesAbsoluteHorizontalSpanAndRoundsLikeSwift(double width, long expected)
+    {
+        var calibration = new Calibration();
+        var segment = new Segment(new(0, 0), new(width, 1));
+        Assert.IsNull(calibration.ConductionTime(segment));
+
+        calibration.Set(zoom: 2, value: 1000);
+        Assert.AreEqual(expected, calibration.ConductionTime(segment));
+        calibration.CurrentZoom = 3.625;
+        Assert.AreEqual(expected, calibration.ConductionTime(segment));
+    }
 }

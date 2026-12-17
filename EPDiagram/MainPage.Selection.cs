@@ -176,6 +176,7 @@ public sealed partial class MainPage
         {
             selectionMove.Preview((position.X - press.Start.X) / horizontalViewport.Zoom);
             ladderDrawing.UpdateMarkGeometry(horizontalViewport);
+            ScheduleIntervalRefresh();
         }
         else
         {
