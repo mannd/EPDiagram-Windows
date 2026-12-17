@@ -29,7 +29,7 @@ public sealed partial class MainPage
             return;
         }
 
-        double x = mark.GetAnchorPosition().X * horizontalViewport.Zoom - horizontalViewport.DocumentOffset;
+        double x = horizontalViewport.ToViewportX(mark.GetAnchorPosition().X);
         double imageHeight = ImageRow.ActualHeight;
         double endY = imageHeight + PanelDivider.ActualHeight
             + (x < horizontalViewport.GutterWidth ? anchor.AnchorY - mark.GetAnchorPosition().Y * anchor.Height : anchor.AnchorY);

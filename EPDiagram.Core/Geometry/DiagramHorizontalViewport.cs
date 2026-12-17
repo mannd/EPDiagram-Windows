@@ -7,6 +7,8 @@ public readonly record struct DiagramHorizontalViewport(double Zoom, double Scro
 
     public double UnscaledInset => GutterWidth / Zoom;
 
+    public double ToViewportX(double documentX) => documentX * Zoom - DocumentOffset;
+
     public double ToDocumentX(double viewportX) => (viewportX + DocumentOffset) / Zoom;
 
     public static double ScrollOffsetForDocument(double documentOffset, double gutterWidth) =>

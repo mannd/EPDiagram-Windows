@@ -34,6 +34,7 @@ public sealed partial class MainPage
 
     private void SetEditorMode(EditorMode next)
     {
+        CancelCaliperDrag();
         mode = next;
         editMarks.Clear();
         editRegions.Clear();
@@ -44,6 +45,8 @@ public sealed partial class MainPage
         ModeButtons.Visibility = next == EditorMode.Normal ? Visibility.Visible : Visibility.Collapsed;
         EditToolbar.Visibility = next == EditorMode.Edit ? Visibility.Visible : Visibility.Collapsed;
         ConnectToolbar.Visibility = next == EditorMode.Connect ? Visibility.Visible : Visibility.Collapsed;
+        CalibrationToolbar.Visibility = CalibrationOverlay.Visibility =
+            next == EditorMode.Calibrate ? Visibility.Visible : Visibility.Collapsed;
         LadderViewport.IsDoubleTapEnabled = next != EditorMode.Connect;
         UpdateSelectionCommands();
     }
@@ -172,7 +175,7 @@ public sealed partial class MainPage
         if (selectionMove is not null)
         {
             selectionMove.Preview((position.X - press.Start.X) / horizontalViewport.Zoom);
-            ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+            ladderDrawing.UpdateMarkGeometry(horizontalViewport);
         }
         else
         {

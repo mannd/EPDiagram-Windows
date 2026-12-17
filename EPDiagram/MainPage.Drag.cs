@@ -111,7 +111,7 @@ public sealed partial class MainPage
             markCreation!.Preview(new DiagramPoint(horizontalViewport.ToDocumentX(position.X),
                 (position.Y - press.RowTop) / press.RowHeight));
         }
-        ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+        ladderDrawing.UpdateMarkGeometry(horizontalViewport);
         DrawCursor();
         e.Handled = true;
     }
@@ -187,7 +187,7 @@ public sealed partial class MainPage
             }
 
             markDrag = null;
-            ladderDrawing.UpdateMarkGeometry(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+            ladderDrawing.UpdateMarkGeometry(horizontalViewport);
             DrawCursor();
         }
 
@@ -200,6 +200,7 @@ public sealed partial class MainPage
 
     internal void PrepareForDocumentCommand()
     {
+        CancelCaliperDrag();
         CancelLadderDrag();
         CancelEditDrag();
         FlushPendingLadderTap();

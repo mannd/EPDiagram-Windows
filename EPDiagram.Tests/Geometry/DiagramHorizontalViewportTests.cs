@@ -25,10 +25,25 @@ public sealed class DiagramHorizontalViewportTests
         var view = new DiagramHorizontalViewport(Zoom: 2, ScrollOffset: 250, GutterWidth: 50);
         const double documentX = 180;
         double imageX = (documentX + view.UnscaledInset) * view.Zoom - view.ScrollOffset;
-        double markX = documentX * view.Zoom - view.DocumentOffset;
+        double markX = view.ToViewportX(documentX);
 
         Assert.AreEqual(imageX, markX, 1e-10);
         Assert.AreEqual(250, DiagramHorizontalViewport.ScrollOffsetForDocument(view.DocumentOffset, 50), 1e-10);
+    }
+
+    [TestMethod]
+    [DataRow(1.41421356, 0.0)]
+    [DataRow(3.625, 271.375)]
+    [DataRow(6.85, 698.875)]
+    public void FractionalZoomAndPanKeepTheSameHorizontalImageAndLadderCoordinate(double zoom, double offset)
+    {
+        var view = new DiagramHorizontalViewport(zoom, offset, GutterWidth: 51.25);
+        const double imagePoint = 123.875;
+
+        // The image transform translates by the fractional inset before native zoom and scrolling.
+        double imagePointOnScreen = (imagePoint + view.UnscaledInset) * zoom - offset;
+        Assert.AreEqual(imagePointOnScreen, view.ToViewportX(imagePoint), 1e-10);
+        Assert.AreEqual(imagePoint, view.ToDocumentX(imagePointOnScreen), 1e-10);
     }
 
     [TestMethod]

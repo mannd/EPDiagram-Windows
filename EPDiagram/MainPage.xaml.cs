@@ -24,6 +24,8 @@ public sealed partial class MainPage : Page
     private DiagramHorizontalViewport horizontalViewport = new(1, 0, 0);
     private double imageContentWidth;
     private double imageTransformLeft;
+    private (float Zoom, double X, double Y)? pendingEcgScroll;
+    private bool ecgScrollQueued;
     private double splitRatio = 0.5;
     private uint? dividerPointerId;
     private double dragStartY;
@@ -37,6 +39,7 @@ public sealed partial class MainPage : Page
 
     private void DisplayDiagram(Diagram loaded, BitmapImage? bitmap)
     {
+        pendingEcgScroll = null;
         SetEditorMode(EditorMode.Normal);
         cursorMovement = Movement.Horizontal;
         RotationToolbar.Visibility = Visibility.Collapsed;
@@ -81,6 +84,7 @@ public sealed partial class MainPage : Page
     {
         if (EcgImage.Source is null)
         {
+            EcgContent.Width = 0;
             return;
         }
 
@@ -97,11 +101,6 @@ public sealed partial class MainPage : Page
         // Keep the current scroll offsets valid when a rotation reduces the image bounds.
         imageContentWidth = Math.Max(imageContentWidth, left + centerX + radiusX);
         EcgContent.Height = Math.Max(EcgContent.Height, top + centerY + radiusY);
-        EcgImage.RenderTransform = new MatrixTransform
-        {
-            Matrix = new Matrix(transform.A, transform.B, transform.C, transform.D,
-                transform.Tx, transform.Ty)
-        };
         UpdateEcgInset();
         DrawCursor();
     }
@@ -159,8 +158,13 @@ public sealed partial class MainPage : Page
 
     private void EcgViewport_ViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
     {
+        SyncCalibrationZoom();
         SyncHorizontalViewport();
         UpdateZoomControls();
+        if (!e.IsIntermediate)
+        {
+            QueueEcgScroll();
+        }
     }
 
     private void SyncHorizontalViewport()
@@ -169,18 +173,27 @@ public sealed partial class MainPage : Page
         var next = new DiagramHorizontalViewport(EcgViewport.ZoomFactor, EcgViewport.HorizontalOffset, gutter);
         if (next != horizontalViewport)
         {
+            bool insetChanged = next.Zoom != horizontalViewport.Zoom || next.GutterWidth != horizontalViewport.GutterWidth;
             horizontalViewport = next;
-            ladderDrawing.SetHorizontalViewport(next.Zoom, next.DocumentOffset);
+            if (insetChanged)
+            {
+                UpdateEcgInset();
+            }
+
+            ladderDrawing.SetHorizontalViewport(next);
         }
 
-        UpdateEcgInset();
         DrawCursor();
     }
 
     private void UpdateEcgInset()
     {
         double inset = EcgImage.Source is null ? 0 : horizontalViewport.UnscaledInset;
-        Canvas.SetLeft(EcgImage, imageTransformLeft + inset);
+        DiagramAffineTransform transform = diagram.Transform;
+        // Apply the fractional inset in the render transform. Rounding its layout position
+        // in content coordinates would magnify the error at higher zoom factors.
+        EcgImageTransform.Matrix = new Matrix(transform.A, transform.B, transform.C, transform.D,
+            transform.Tx + imageTransformLeft + inset, transform.Ty);
         EcgContent.Width = imageContentWidth + inset;
     }
 
@@ -210,10 +223,43 @@ public sealed partial class MainPage : Page
 
     private void ChangeEcgView(double offsetX, double offsetY, float zoom)
     {
-        double x = DiagramHorizontalViewport.ClampScrollOffset(offsetX, zoom,
-            imageContentWidth, EcgViewport.ViewportWidth, horizontalViewport.GutterWidth);
-        double y = Math.Clamp(offsetY, 0, Math.Max(0, EcgContent.Height * zoom - EcgViewport.ViewportHeight));
-        EcgViewport.ChangeView(x, y, zoom, disableAnimation: true);
+        // When the image previously fit, the current scroll range can still be zero.
+        // Apply zoom first so the offset request uses the new extent.
+        pendingEcgScroll = (zoom, offsetX, offsetY);
+        if (zoom != EcgViewport.ZoomFactor
+            && !EcgViewport.ChangeView(null, null, zoom, disableAnimation: true))
+        {
+            pendingEcgScroll = null;
+            return;
+        }
+
+        QueueEcgScroll();
+    }
+
+    private void QueueEcgScroll()
+    {
+        if (ecgScrollQueued || pendingEcgScroll is not { } request || request.Zoom != EcgViewport.ZoomFactor)
+        {
+            return;
+        }
+
+        ecgScrollQueued = DispatcherQueue.TryEnqueue(() =>
+        {
+            ecgScrollQueued = false;
+            if (pendingEcgScroll is not { } target || target.Zoom != EcgViewport.ZoomFactor)
+            {
+                return;
+            }
+
+            pendingEcgScroll = null;
+            SyncHorizontalViewport();
+            // The inset depends on zoom, so give the ScrollViewer its updated content size first.
+            EcgViewport.UpdateLayout();
+            double x = Math.Clamp(target.X, 0, EcgViewport.ScrollableWidth);
+            double y = Math.Clamp(target.Y, 0, EcgViewport.ScrollableHeight);
+            EcgViewport.ChangeView(x, y, null, disableAnimation: true);
+            SyncHorizontalViewport();
+        });
     }
 
     private void UpdateZoomControls()
@@ -242,7 +288,7 @@ public sealed partial class MainPage : Page
         ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel,
             mode == EditorMode.Edit ? editMarks : null, mode == EditorMode.Edit ? editRegions : null,
             mode == EditorMode.Connect ? connectHighlights : null);
-        ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
+        ladderDrawing.SetHorizontalViewport(horizontalViewport);
         DrawCursor();
     }
 

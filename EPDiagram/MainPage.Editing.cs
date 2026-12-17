@@ -171,6 +171,7 @@ public sealed partial class MainPage
 
     private void RefreshLadderEdit()
     {
+        SyncCalibrationZoom();
         DrawLadder();
         UpdateDocumentTitle();
         UpdateEditCommands();
@@ -182,6 +183,7 @@ public sealed partial class MainPage
         bool canRedo = CanEdit && redoEdits.Count > 0;
         UndoMenuItem.IsEnabled = UndoButton.IsEnabled = canUndo;
         RedoMenuItem.IsEnabled = RedoButton.IsEnabled = canRedo;
+        UpdateCalibrationCommands();
         UpdateSelectionCommands();
     }
 }

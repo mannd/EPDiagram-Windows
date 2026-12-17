@@ -137,12 +137,43 @@
                         <MenuFlyoutItem x:Name="RotateMenuItem" Text="Rotate" IsEnabled="False" Click="ShowRotation_Click" />
                     </MenuFlyout>
                 </ScrollViewer.ContextFlyout>
-                <Canvas x:Name="EcgContent" Width="0" Height="0"
+                <Canvas x:Name="EcgContent" Width="0" Height="0" UseLayoutRounding="False"
                         HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Image x:Name="EcgImage" Stretch="Fill" RenderTransformOrigin="0.5,0.5"
-                           AutomationProperties.Name="ECG trace" />
+                           UseLayoutRounding="False" AutomationProperties.Name="ECG trace">
+                        <Image.RenderTransform>
+                            <MatrixTransform x:Name="EcgImageTransform" />
+                        </Image.RenderTransform>
+                    </Image>
                 </Canvas>
             </ScrollViewer>
+
+            <Canvas x:Name="CalibrationOverlay" Visibility="Collapsed"
+                    SizeChanged="CalibrationOverlay_SizeChanged"
+                    PointerMoved="Caliper_Moved" PointerReleased="Caliper_Ended"
+                    PointerCanceled="Caliper_Ended" PointerCaptureLost="Caliper_Ended">
+                <Canvas.Clip>
+                    <RectangleGeometry x:Name="CaliperClip" />
+                </Canvas.Clip>
+                <Border x:Name="CaliperCrossbar" Background="Transparent" Height="20"
+                        PointerPressed="Caliper_Pressed" AutomationProperties.Name="Move calibration caliper">
+                    <Rectangle Height="2" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Fill="{ThemeResource SystemControlForegroundAccentBrush}" />
+                </Border>
+                <Border x:Name="CaliperLeftBar" Background="Transparent" Width="20"
+                        PointerPressed="Caliper_Pressed" AutomationProperties.Name="Left calibration bar">
+                    <Rectangle Width="2" HorizontalAlignment="Center" IsHitTestVisible="False"
+                               Fill="{ThemeResource SystemControlForegroundAccentBrush}" />
+                </Border>
+                <Border x:Name="CaliperRightBar" Background="Transparent" Width="20"
+                        PointerPressed="Caliper_Pressed" AutomationProperties.Name="Right calibration bar">
+                    <Rectangle Width="2" HorizontalAlignment="Center" IsHitTestVisible="False"
+                               Fill="{ThemeResource SystemControlForegroundAccentBrush}" />
+                </Border>
+                <TextBlock x:Name="CaliperLabel" Text="1000 ms" TextAlignment="Center"
+                           Foreground="{ThemeResource SystemControlForegroundAccentBrush}"
+                           IsHitTestVisible="False" />
+            </Canvas>
 
             <ContentControl x:Name="PanelDivider" Grid.Row="1" IsTabStop="True"
                             Background="Transparent"
@@ -159,7 +190,7 @@
                 </Grid>
             </ContentControl>
 
-            <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged"
+            <Canvas x:Name="LadderViewport" Grid.Row="2" SizeChanged="LadderViewport_SizeChanged" UseLayoutRounding="False"
                     Background="Transparent" Tapped="LadderViewport_Tapped"
                     DoubleTapped="LadderViewport_DoubleTapped"
                     PointerPressed="LadderDrag_Pressed" PointerMoved="LadderDrag_Moved"
@@ -176,7 +207,7 @@
                            Fill="{ThemeResource SystemControlForegroundAccentBrush}" />
             </Canvas>
 
-            <Canvas x:Name="CursorOverlay" Grid.RowSpan="3">
+            <Canvas x:Name="CursorOverlay" Grid.RowSpan="3" UseLayoutRounding="False">
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="CursorClip" />
                 </Canvas.Clip>
@@ -202,7 +233,23 @@
                             HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0">
                     <Button Content="Edit" Click="EnterEdit_Click" />
                     <Button Content="Connect" Click="EnterConnect_Click" />
+                    <Button Content="Calibrate" Click="EnterCalibration_Click" />
                 </StackPanel>
+                <Grid x:Name="CalibrationToolbar" Visibility="Collapsed" Margin="8,0" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Align the caliper with a 1000 ms interval."
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Name="SetCalibrationButton" Content="Set" Click="SetCalibration_Click"
+                                AutomationProperties.Name="Set calibration" />
+                        <Button x:Name="ClearCalibrationButton" Content="Clear" Click="ClearCalibration_Click"
+                                AutomationProperties.Name="Clear calibration" />
+                        <Button Content="Done" Click="ExitMode_Click" />
+                    </StackPanel>
+                </Grid>
                 <Grid x:Name="ConnectToolbar" Visibility="Collapsed" Margin="8,0">
                     <TextBlock Text="Tap a mark, then another mark or an adjacent row."
                                VerticalAlignment="Center" Margin="0,0,72,0" TextTrimming="CharacterEllipsis" />

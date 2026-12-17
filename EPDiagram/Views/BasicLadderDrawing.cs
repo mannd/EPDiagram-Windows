@@ -21,13 +21,13 @@ internal sealed class BasicLadderDrawing
     private (Ellipse Shape, Mark Mark, Region Region, double Top, double Height)? anchor;
     private double gutterWidth;
 
-    public void SetHorizontalViewport(double zoom, double offset)
+    public void SetHorizontalViewport(DiagramHorizontalViewport viewport)
     {
         foreach (var (shape, _, mark, _, _) in marks)
         {
             Segment segment = mark.Segment;
-            double x1 = segment.Proximal.X * zoom - offset;
-            double x2 = segment.Distal.X * zoom - offset;
+            double x1 = viewport.ToViewportX(segment.Proximal.X);
+            double x2 = viewport.ToViewportX(segment.Distal.X);
             double left = Math.Min(x1, x2);
             Canvas.SetLeft(shape, left);
             shape.X1 = x1 - left;
@@ -36,16 +36,16 @@ internal sealed class BasicLadderDrawing
 
         if (anchor is { } indicator)
         {
-            Canvas.SetLeft(indicator.Shape, indicator.Mark.GetAnchorPosition().X * zoom - offset - AnchorDiameter / 2);
+            Canvas.SetLeft(indicator.Shape, viewport.ToViewportX(indicator.Mark.GetAnchorPosition().X) - AnchorDiameter / 2);
         }
 
         foreach (var (shape, mark, _, _) in blocks)
         {
-            Canvas.SetLeft(shape, BlockPoint(mark).X * zoom - offset - BlockWidth / 2);
+            Canvas.SetLeft(shape, viewport.ToViewportX(BlockPoint(mark).X) - BlockWidth / 2);
         }
     }
 
-    public void UpdateMarkGeometry(double zoom, double offset)
+    public void UpdateMarkGeometry(DiagramHorizontalViewport viewport)
     {
         foreach (var (shape, _, mark, top, bottom) in marks)
         {
@@ -65,7 +65,7 @@ internal sealed class BasicLadderDrawing
             Canvas.SetTop(shape, top + BlockPoint(mark).Y * height);
         }
 
-        SetHorizontalViewport(zoom, offset);
+        SetHorizontalViewport(viewport);
     }
 
     public (Region Region, Mark Mark, double RowHeight)? HitMark(Point position)
