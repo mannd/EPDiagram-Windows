@@ -77,8 +77,29 @@
                         <MenuFlyoutItem x:Name="ZoomOutMenuItem" Text="Zoom out" IsEnabled="False" Click="ZoomOut_Click" />
                         <MenuFlyoutItem x:Name="ResetZoomMenuItem" Text="Reset zoom (100%)" IsEnabled="False" Click="ResetZoom_Click" />
                     </MenuBarItem>
+                    <MenuBarItem Title="Tools">
+                        <MenuFlyoutItem Text="Options..." IsEnabled="False" />
+                    </MenuBarItem>
+                    <MenuBarItem Title="Help">
+                        <MenuFlyoutItem Text="EP Diagram Help" IsEnabled="False" />
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="About EP Diagram" IsEnabled="False" />
+                    </MenuBarItem>
                 </MenuBar>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <StackPanel.Resources>
+                        <Style TargetType="Button">
+                            <Setter Property="Height" Value="32" />
+                        </Style>
+                    </StackPanel.Resources>
+                    <Button x:Name="UndoButton" IsEnabled="False" Click="Undo_Click"
+                            AutomationProperties.Name="Undo" ToolTipService.ToolTip="Undo (Ctrl+Z)">
+                        <FontIcon Glyph="&#xE7A7;" FontSize="16" />
+                    </Button>
+                    <Button x:Name="RedoButton" IsEnabled="False" Click="Redo_Click"
+                            AutomationProperties.Name="Redo" ToolTipService.ToolTip="Redo (Ctrl+Y)">
+                        <FontIcon Glyph="&#xE7A6;" FontSize="16" />
+                    </Button>
                     <Button x:Name="ZoomInButton" IsEnabled="False" Click="ZoomIn_Click"
                             AutomationProperties.Name="Zoom in" ToolTipService.ToolTip="Zoom in">
                         <FontIcon Glyph="&#xE8A3;" FontSize="16" />
@@ -89,6 +110,9 @@
                     </Button>
                     <Button x:Name="ResetZoomButton" IsEnabled="False" Click="ResetZoom_Click" Content="100%"
                             AutomationProperties.Name="Reset zoom to 100%" ToolTipService.ToolTip="Reset zoom to 100%" />
+                    <Button IsEnabled="False" AutomationProperties.Name="Options" ToolTipService.ToolTip="Options">
+                        <FontIcon Glyph="&#xE713;" FontSize="16" />
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>

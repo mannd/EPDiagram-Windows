@@ -178,8 +178,10 @@ public sealed partial class MainPage
 
     private void UpdateEditCommands()
     {
-        UndoMenuItem.IsEnabled = CanEdit && undoEdits.Count > 0;
-        RedoMenuItem.IsEnabled = CanEdit && redoEdits.Count > 0;
+        bool canUndo = CanEdit && undoEdits.Count > 0;
+        bool canRedo = CanEdit && redoEdits.Count > 0;
+        UndoMenuItem.IsEnabled = UndoButton.IsEnabled = canUndo;
+        RedoMenuItem.IsEnabled = RedoButton.IsEnabled = canRedo;
         UpdateSelectionCommands();
     }
 }
