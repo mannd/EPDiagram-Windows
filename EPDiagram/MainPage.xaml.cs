@@ -37,6 +37,7 @@ public sealed partial class MainPage : Page
 
     private void DisplayDiagram(Diagram loaded, BitmapImage? bitmap)
     {
+        SetEditorMode(EditorMode.Normal);
         cursorMovement = Movement.Horizontal;
         RotationToolbar.Visibility = Visibility.Collapsed;
         RotateMenuItem.IsEnabled = bitmap is not null;
@@ -105,11 +106,20 @@ public sealed partial class MainPage : Page
         DrawCursor();
     }
 
-    private void ShowRotation_Click(object sender, RoutedEventArgs e) =>
+    private void ShowRotation_Click(object sender, RoutedEventArgs e)
+    {
+        PrepareForDocumentCommand();
+        SetEditorMode(EditorMode.Normal);
+        EnterEditButton.Visibility = Visibility.Collapsed;
         RotationToolbar.Visibility = Visibility.Visible;
+        DrawLadder();
+    }
 
-    private void HideRotation_Click(object sender, RoutedEventArgs e) =>
+    private void HideRotation_Click(object sender, RoutedEventArgs e)
+    {
         RotationToolbar.Visibility = Visibility.Collapsed;
+        EnterEditButton.Visibility = Visibility.Visible;
+    }
 
     private void Rotate_Click(object sender, RoutedEventArgs e)
     {
@@ -229,7 +239,8 @@ public sealed partial class MainPage : Page
             return;
         }
 
-        ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel);
+        ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel,
+            mode == EditorMode.Edit ? editMarks : null, mode == EditorMode.Edit ? editRegions : null);
         ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
         DrawCursor();
     }

@@ -17,6 +17,12 @@ public sealed partial class MainPage
 
     private void LadderDrag_Pressed(object sender, PointerRoutedEventArgs e)
     {
+        if (mode == EditorMode.Edit)
+        {
+            BeginEditPointer(e);
+            return;
+        }
+
         if (dragPress.HasValue)
         {
             return;
@@ -42,6 +48,12 @@ public sealed partial class MainPage
 
     private void LadderDrag_Moved(object sender, PointerRoutedEventArgs e)
     {
+        if (mode == EditorMode.Edit)
+        {
+            MoveEditPointer(e);
+            return;
+        }
+
         if (dragPress is not { } press || press.PointerId != e.Pointer.PointerId)
         {
             return;
@@ -106,6 +118,12 @@ public sealed partial class MainPage
 
     private void LadderDrag_Released(object sender, PointerRoutedEventArgs e)
     {
+        if (mode == EditorMode.Edit)
+        {
+            ReleaseEditPointer(e);
+            return;
+        }
+
         if (dragPress is not { } press || press.PointerId != e.Pointer.PointerId)
         {
             return;
@@ -139,6 +157,11 @@ public sealed partial class MainPage
 
     private void LadderDrag_Cancelled(object sender, PointerRoutedEventArgs e)
     {
+        if (selectionPress?.PointerId == e.Pointer.PointerId)
+        {
+            CancelEditDrag();
+        }
+
         if (dragPress?.PointerId == e.Pointer.PointerId)
         {
             CancelLadderDrag();
@@ -178,6 +201,7 @@ public sealed partial class MainPage
     internal void PrepareForDocumentCommand()
     {
         CancelLadderDrag();
+        CancelEditDrag();
         FlushPendingLadderTap();
     }
 }

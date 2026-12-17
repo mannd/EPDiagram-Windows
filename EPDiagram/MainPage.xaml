@@ -60,6 +60,17 @@
                                 <KeyboardAccelerator Key="Y" Modifiers="Control" />
                             </MenuFlyoutItem.KeyboardAccelerators>
                         </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem x:Name="SelectAllMarksMenuItem" Text="Select All" IsEnabled="False" Click="SelectAllMarks_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="A" Modifiers="Control" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem x:Name="DeleteSelectedMarksMenuItem" Text="Delete Selected Marks" IsEnabled="False" Click="DeleteSelectedMarks_Click">
+                            <MenuFlyoutItem.KeyboardAccelerators>
+                                <KeyboardAccelerator Key="Delete" />
+                            </MenuFlyoutItem.KeyboardAccelerators>
+                        </MenuFlyoutItem>
                     </MenuBarItem>
                     <MenuBarItem Title="View">
                         <MenuFlyoutItem x:Name="ZoomInMenuItem" Text="Zoom in" IsEnabled="False" Click="ZoomIn_Click" />
@@ -136,6 +147,11 @@
                 </Canvas.Clip>
             </Canvas>
 
+            <Canvas Grid.Row="2" IsHitTestVisible="False">
+                <Rectangle x:Name="SelectionBox" Visibility="Collapsed" Opacity="0.25"
+                           Fill="{ThemeResource SystemControlForegroundAccentBrush}" />
+            </Canvas>
+
             <Canvas x:Name="CursorOverlay" Grid.RowSpan="3">
                 <Canvas.Clip>
                     <RectangleGeometry x:Name="CursorClip" />
@@ -157,6 +173,22 @@
 
         <Border Grid.Row="2" BorderThickness="0,1,0,0"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
+            <Grid>
+                <Button x:Name="EnterEditButton" Content="Edit" Click="EnterEdit_Click"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0" />
+                <ScrollViewer x:Name="EditToolbar" Visibility="Collapsed"
+                              HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                              VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
+                              ZoomMode="Disabled" HorizontalContentAlignment="Center"
+                              AutomationProperties.Name="Edit ladder selection">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="8,0">
+                        <Button Content="Select All" Click="SelectAllMarks_Click" />
+                        <Button x:Name="ClearSelectionButton" Content="Clear" Click="ClearSelection_Click" />
+                        <ToggleButton x:Name="MoveSelectionButton" Content="Move" AutomationProperties.Name="Move selected marks" />
+                        <Button x:Name="DeleteSelectionButton" Content="Delete" Click="DeleteSelectedMarks_Click" />
+                        <Button Content="Done" Click="ExitEdit_Click" />
+                    </StackPanel>
+                </ScrollViewer>
             <ScrollViewer x:Name="RotationToolbar" Visibility="Collapsed"
                           HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
@@ -173,6 +205,7 @@
                     <Button Content="Done" Click="HideRotation_Click" />
                 </StackPanel>
             </ScrollViewer>
+            </Grid>
         </Border>
     </Grid>
 </Page>

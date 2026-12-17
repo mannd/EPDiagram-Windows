@@ -10,7 +10,7 @@ public sealed partial class MainPage
 {
     private enum EditorMode { Normal, Edit, Connect, Calibrate }
 
-    private readonly EditorMode mode = EditorMode.Normal;
+    private EditorMode mode = EditorMode.Normal;
     private readonly Stack<ILadderEdit> undoEdits = new();
     private readonly Stack<ILadderEdit> redoEdits = new();
     private ILadderEdit? savedEdit;
@@ -28,12 +28,19 @@ public sealed partial class MainPage
     private void TapLadderLabel(Region region)
     {
         FlushPendingLadderTap();
-        ApplyTap(new LadderTap(diagram.Ladder, region));
+        if (mode == EditorMode.Edit)
+        {
+            ToggleEditRegion(region);
+        }
+        else
+        {
+            ApplyTap(new LadderTap(diagram.Ladder, region));
+        }
     }
 
     private void LadderViewport_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!CanEdit || mode != EditorMode.Normal || suppressDragTap)
+        if (!CanEdit || mode is not (EditorMode.Normal or EditorMode.Edit) || suppressDragTap)
         {
             return;
         }
@@ -72,7 +79,17 @@ public sealed partial class MainPage
         {
             pendingLadderTap = null;
             ladderTapTimer?.Stop();
-            ApplyTap(LadderTap.DoubleTap(diagram.Ladder, tap.Region, tap.Mark, tap.DocumentX));
+            if (mode == EditorMode.Edit && CanEdit)
+            {
+                if (tap.Mark is Mark mark)
+                {
+                    DeleteEditMarks(new[] { mark });
+                }
+            }
+            else
+            {
+                ApplyTap(LadderTap.DoubleTap(diagram.Ladder, tap.Region, tap.Mark, tap.DocumentX));
+            }
             e.Handled = true;
         }
     }
@@ -83,9 +100,23 @@ public sealed partial class MainPage
         {
             pendingLadderTap = null;
             ladderTapTimer?.Stop();
-            ApplyTap(tap.Mark is Mark mark
-                ? new LadderTap(diagram.Ladder, tap.Region, mark)
-                : LadderTap.InEmptySpace(diagram.Ladder, tap.Region, tap.DocumentX));
+            if (mode == EditorMode.Edit)
+            {
+                if (tap.Mark is Mark selected)
+                {
+                    ToggleEditMark(selected, tap.Region);
+                }
+                else
+                {
+                    ToggleEditRegion(tap.Region);
+                }
+            }
+            else
+            {
+                ApplyTap(tap.Mark is Mark mark
+                    ? new LadderTap(diagram.Ladder, tap.Region, mark)
+                    : LadderTap.InEmptySpace(diagram.Ladder, tap.Region, tap.DocumentX));
+            }
         }
     }
 
@@ -140,5 +171,6 @@ public sealed partial class MainPage
     {
         UndoMenuItem.IsEnabled = CanEdit && undoEdits.Count > 0;
         RedoMenuItem.IsEnabled = CanEdit && redoEdits.Count > 0;
+        UpdateSelectionCommands();
     }
 }

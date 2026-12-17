@@ -131,7 +131,11 @@ internal sealed class BasicLadderDrawing
         return null;
     }
 
-    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme, Action<Region> onLabelTap)
+    public IEnumerable<Region> RowsIntersecting(double top, double bottom) =>
+        rows.Where(row => row.Top <= bottom && row.Bottom >= top).Select(row => row.Region);
+
+    public void Draw(Canvas surface, Ladder ladder, ElementTheme theme, Action<Region> onLabelTap,
+        IReadOnlySet<Mark>? selection = null, IReadOnlySet<Region>? selectedRegions = null)
     {
         marks.Clear();
         rows.Clear();
@@ -164,8 +168,9 @@ internal sealed class BasicLadderDrawing
         {
             double rowHeight = unit * Math.Max(1, (double)region.UnitHeight);
             rows.Add((region, top, top + rowHeight));
-            bool isActive = ReferenceEquals(region, ladder.ActiveRegion);
-            if (isActive)
+            bool isActive = selection is null && ReferenceEquals(region, ladder.ActiveRegion);
+            bool isSelected = selectedRegions?.Contains(region) == true;
+            if (isActive || isSelected)
             {
                 AddAt(surface, new Rectangle { Width = width, Height = rowHeight, Fill = active, IsHitTestVisible = false }, 0, top);
             }
@@ -175,9 +180,11 @@ internal sealed class BasicLadderDrawing
                 Segment visible = mark.Segment.Normalized();
                 var proximal = visible.Proximal;
                 var distal = visible.Distal;
-                bool attached = ReferenceEquals(mark, ladder.AttachedMark);
+                bool attached = selection is null && ReferenceEquals(mark, ladder.AttachedMark);
+                bool selected = selection?.Contains(mark) == true;
                 Line shape = AddLine(surface, proximal.X, top + proximal.Y * rowHeight,
-                    distal.X, top + distal.Y * rowHeight, attached ? label : ink);
+                    distal.X, top + distal.Y * rowHeight, attached || selected ? label : ink);
+                shape.StrokeThickness = selected ? 2.5 : 1;
                 marks.Add((shape, region, mark, top, top + rowHeight));
                 if (attached)
                 {
