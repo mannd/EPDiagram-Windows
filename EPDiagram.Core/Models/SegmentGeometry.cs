@@ -4,6 +4,23 @@ namespace EPDiagram.Core.Models;
 
 internal static class SegmentGeometry
 {
+    public static DiagramPoint ProjectPoint(Segment segment, DiagramPoint point, double scaleX, double scaleY) =>
+        PointAt(segment, ProjectionFraction(segment, point, scaleX, scaleY));
+
+    public static double ProjectionFraction(Segment segment, DiagramPoint point, double scaleX = 1, double scaleY = 1)
+    {
+        double dx = (segment.Distal.X - segment.Proximal.X) * scaleX;
+        double dy = (segment.Distal.Y - segment.Proximal.Y) * scaleY;
+        double x = (point.X - segment.Proximal.X) * scaleX;
+        double y = (point.Y - segment.Proximal.Y) * scaleY;
+        double lengthSquared = dx * dx + dy * dy;
+        return lengthSquared > 0 ? Math.Clamp((x * dx + y * dy) / lengthSquared, 0, 1) : 0;
+    }
+
+    public static DiagramPoint PointAt(Segment segment, double fraction) => new(
+        segment.Proximal.X + fraction * (segment.Distal.X - segment.Proximal.X),
+        segment.Proximal.Y + fraction * (segment.Distal.Y - segment.Proximal.Y));
+
     public static double DistanceToPoint(Segment segment, DiagramPoint point)
     {
         double dx = segment.Distal.X - segment.Proximal.X;

@@ -1,3 +1,5 @@
+using EPDiagram.Core.Geometry;
+
 namespace EPDiagram.Core.Models;
 
 public sealed partial class Ladder
@@ -19,7 +21,7 @@ public sealed partial class Ladder
         }
     }
 
-    public void MoveLinkedMarks(Mark mark, Action<Segment, Mark>? applySegment = null)
+    public void MoveLinkedMarks(Mark mark, Action<Segment, Mark>? applySegment = null, Segment? original = null)
     {
         applySegment ??= static (segment, linkedMark) => linkedMark.Segment = segment;
         foreach (Mark linked in Lookup(mark.LinkedMarkIds.Proximal).Where(linked => linked != mark))
@@ -37,6 +39,11 @@ public sealed partial class Ladder
         foreach (Mark linked in Lookup(mark.LinkedMarkIds.Middle).Where(linked => linked != mark))
         {
             Segment segment = linked.Segment;
+            if (original is Segment before && MoveMiddleJunction(mark, before, linked, applySegment))
+            {
+                continue;
+            }
+
             if (SegmentGeometry.DistanceToPoint(mark.Segment, segment.Proximal)
                 < SegmentGeometry.DistanceToPoint(mark.Segment, segment.Distal))
             {
@@ -52,6 +59,43 @@ public sealed partial class Ladder
 
             applySegment(segment, linked);
         }
+    }
+
+    private static bool MoveMiddleJunction(Mark moved, Segment before, Mark linked, Action<Segment, Mark> applySegment)
+    {
+        const double contactTolerance = 1e-6;
+        Segment other = linked.Segment;
+        double sourceTop = SegmentGeometry.DistanceToPoint(other, before.Proximal);
+        double sourceBottom = SegmentGeometry.DistanceToPoint(other, before.Distal);
+        double targetTop = SegmentGeometry.DistanceToPoint(before, other.Proximal);
+        double targetBottom = SegmentGeometry.DistanceToPoint(before, other.Distal);
+        bool sourceTouches = Math.Min(sourceTop, sourceBottom) < contactTolerance;
+        bool targetTouches = Math.Min(targetTop, targetBottom) < contactTolerance;
+        // Endpoint-to-endpoint contacts can use the existing movement rules.
+        if (sourceTouches == targetTouches)
+        {
+            return false;
+        }
+
+        if (sourceTouches)
+        {
+            Segment segment = moved.Segment;
+            double scaleX = other.Proximal.Y == other.Distal.Y ? 1 : 0;
+            // The branch tip slides along the other mark while the branch is dragged.
+            moved.Segment = sourceTop < sourceBottom
+                ? segment with { Proximal = SegmentGeometry.ProjectPoint(other, segment.Proximal, scaleX, 1) }
+                : segment with { Distal = SegmentGeometry.ProjectPoint(other, segment.Distal, scaleX, 1) };
+        }
+        else
+        {
+            bool proximal = targetTop < targetBottom;
+            DiagramPoint tip = proximal ? other.Proximal : other.Distal;
+            double fraction = SegmentGeometry.ProjectionFraction(before, tip);
+            DiagramPoint position = SegmentGeometry.PointAt(moved.Segment, fraction);
+            applySegment(proximal ? other with { Proximal = position } : other with { Distal = position }, linked);
+        }
+
+        return true;
     }
 
     public void HideZone()

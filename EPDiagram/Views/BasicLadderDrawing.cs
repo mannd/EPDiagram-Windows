@@ -1,3 +1,4 @@
+using EPDiagram.Core.Geometry;
 using EPDiagram.Core.Models;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -13,7 +14,9 @@ internal sealed class BasicLadderDrawing
 {
     private const double HitRadius = 10;
     private const double AnchorDiameter = 8;
+    private const double BlockWidth = 20;
     private readonly List<(Line Shape, Region Region, Mark Mark, double Top, double Bottom)> marks = [];
+    private readonly List<(Line Shape, Mark Mark, double Top, double Height)> blocks = [];
     private readonly List<(Region Region, double Top, double Bottom)> rows = [];
     private (Ellipse Shape, Mark Mark, Region Region, double Top, double Height)? anchor;
     private double gutterWidth;
@@ -35,6 +38,11 @@ internal sealed class BasicLadderDrawing
         {
             Canvas.SetLeft(indicator.Shape, indicator.Mark.GetAnchorPosition().X * zoom - offset - AnchorDiameter / 2);
         }
+
+        foreach (var (shape, mark, _, _) in blocks)
+        {
+            Canvas.SetLeft(shape, BlockPoint(mark).X * zoom - offset - BlockWidth / 2);
+        }
     }
 
     public void UpdateMarkGeometry(double zoom, double offset)
@@ -50,6 +58,11 @@ internal sealed class BasicLadderDrawing
         {
             Canvas.SetTop(indicator.Shape, indicator.Top + indicator.Mark.GetAnchorPosition().Y
                 * indicator.Height - AnchorDiameter / 2);
+        }
+
+        foreach (var (shape, mark, top, height) in blocks)
+        {
+            Canvas.SetTop(shape, top + BlockPoint(mark).Y * height);
         }
 
         SetHorizontalViewport(zoom, offset);
@@ -135,9 +148,11 @@ internal sealed class BasicLadderDrawing
         rows.Where(row => row.Top <= bottom && row.Bottom >= top).Select(row => row.Region);
 
     public void Draw(Canvas surface, Ladder ladder, ElementTheme theme, Action<Region> onLabelTap,
-        IReadOnlySet<Mark>? selection = null, IReadOnlySet<Region>? selectedRegions = null)
+        IReadOnlySet<Mark>? selection = null, IReadOnlySet<Region>? selectedRegions = null,
+        IReadOnlySet<Mark>? connections = null)
     {
         marks.Clear();
+        blocks.Clear();
         rows.Clear();
         anchor = null;
         surface.Children.Clear();
@@ -157,6 +172,7 @@ internal sealed class BasicLadderDrawing
             ? Color.FromArgb(255, 68, 42, 44)
             : Color.FromArgb(255, 248, 231, 232));
         var label = new SolidColorBrush(dark ? Colors.LightSkyBlue : Color.FromArgb(255, 0, 101, 184));
+        var connected = new SolidColorBrush(dark ? Colors.LightGreen : Colors.DarkGreen);
         var activeLabel = new SolidColorBrush(dark
             ? Color.FromArgb(255, 247, 154, 149)
             : Color.FromArgb(255, 212, 128, 123));
@@ -168,7 +184,7 @@ internal sealed class BasicLadderDrawing
         {
             double rowHeight = unit * Math.Max(1, (double)region.UnitHeight);
             rows.Add((region, top, top + rowHeight));
-            bool isActive = selection is null && ReferenceEquals(region, ladder.ActiveRegion);
+            bool isActive = selection is null && connections is null && ReferenceEquals(region, ladder.ActiveRegion);
             bool isSelected = selectedRegions?.Contains(region) == true;
             if (isActive || isSelected)
             {
@@ -180,12 +196,21 @@ internal sealed class BasicLadderDrawing
                 Segment visible = mark.Segment.Normalized();
                 var proximal = visible.Proximal;
                 var distal = visible.Distal;
-                bool attached = selection is null && ReferenceEquals(mark, ladder.AttachedMark);
+                bool attached = selection is null && connections is null && ReferenceEquals(mark, ladder.AttachedMark);
                 bool selected = selection?.Contains(mark) == true;
+                bool connecting = connections?.Contains(mark) == true;
+                var stroke = connecting ? connected : attached || selected ? label : ink;
                 Line shape = AddLine(surface, proximal.X, top + proximal.Y * rowHeight,
-                    distal.X, top + distal.Y * rowHeight, attached || selected ? label : ink);
-                shape.StrokeThickness = selected ? 2.5 : 1;
+                    distal.X, top + distal.Y * rowHeight, stroke);
+                shape.StrokeThickness = selected || connecting ? 2.5 : 1;
                 marks.Add((shape, region, mark, top, top + rowHeight));
+                if (mark.BlockSite is Mark.Endpoint.Proximal or Mark.Endpoint.Distal)
+                {
+                    var block = AddLine(surface, 0, 0, BlockWidth, 0, stroke);
+                    block.StrokeThickness = shape.StrokeThickness;
+                    Canvas.SetTop(block, top + BlockPoint(mark).Y * rowHeight);
+                    blocks.Add((block, mark, top, rowHeight));
+                }
                 if (attached)
                 {
                     var position = mark.GetAnchorPosition();
@@ -225,6 +250,12 @@ internal sealed class BasicLadderDrawing
         }
 
         AddLine(surface, 0, top, width, top, ink);
+    }
+
+    private static DiagramPoint BlockPoint(Mark mark)
+    {
+        Segment visible = mark.Segment.Normalized();
+        return mark.BlockSite == Mark.Endpoint.Proximal ? visible.Proximal : visible.Distal;
     }
 
     private static void AddAt(Canvas surface, FrameworkElement element, double x, double y)

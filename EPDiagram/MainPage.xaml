@@ -174,8 +174,17 @@
         <Border Grid.Row="2" BorderThickness="0,1,0,0"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
             <Grid>
-                <Button x:Name="EnterEditButton" Content="Edit" Click="EnterEdit_Click"
-                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0" />
+                <StackPanel x:Name="ModeButtons" Orientation="Horizontal" Spacing="4"
+                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0">
+                    <Button Content="Edit" Click="EnterEdit_Click" />
+                    <Button Content="Connect" Click="EnterConnect_Click" />
+                </StackPanel>
+                <Grid x:Name="ConnectToolbar" Visibility="Collapsed" Margin="8,0">
+                    <TextBlock Text="Tap a mark, then another mark or an adjacent row."
+                               VerticalAlignment="Center" Margin="0,0,72,0" TextTrimming="CharacterEllipsis" />
+                    <Button Content="Done" Click="ExitMode_Click" HorizontalAlignment="Right"
+                            VerticalAlignment="Center" />
+                </Grid>
                 <ScrollViewer x:Name="EditToolbar" Visibility="Collapsed"
                               HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                               VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled"
@@ -186,7 +195,7 @@
                         <Button x:Name="ClearSelectionButton" Content="Clear" Click="ClearSelection_Click" />
                         <ToggleButton x:Name="MoveSelectionButton" Content="Move" AutomationProperties.Name="Move selected marks" />
                         <Button x:Name="DeleteSelectionButton" Content="Delete" Click="DeleteSelectedMarks_Click" />
-                        <Button Content="Done" Click="ExitEdit_Click" />
+                        <Button Content="Done" Click="ExitMode_Click" />
                     </StackPanel>
                 </ScrollViewer>
             <ScrollViewer x:Name="RotationToolbar" Visibility="Collapsed"

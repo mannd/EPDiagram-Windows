@@ -25,7 +25,7 @@ public sealed partial class MainPage
         }
     }
 
-    private void ExitEdit_Click(object sender, RoutedEventArgs e)
+    private void ExitMode_Click(object sender, RoutedEventArgs e)
     {
         PrepareForDocumentCommand();
         SetEditorMode(EditorMode.Normal);
@@ -37,11 +37,14 @@ public sealed partial class MainPage
         mode = next;
         editMarks.Clear();
         editRegions.Clear();
+        ClearConnectSelection();
         SelectionBox.Visibility = Visibility.Collapsed;
         MoveSelectionButton.IsChecked = false;
         RotationToolbar.Visibility = Visibility.Collapsed;
-        EnterEditButton.Visibility = next == EditorMode.Normal ? Visibility.Visible : Visibility.Collapsed;
+        ModeButtons.Visibility = next == EditorMode.Normal ? Visibility.Visible : Visibility.Collapsed;
         EditToolbar.Visibility = next == EditorMode.Edit ? Visibility.Visible : Visibility.Collapsed;
+        ConnectToolbar.Visibility = next == EditorMode.Connect ? Visibility.Visible : Visibility.Collapsed;
+        LadderViewport.IsDoubleTapEnabled = next != EditorMode.Connect;
         UpdateSelectionCommands();
     }
 

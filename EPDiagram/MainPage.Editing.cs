@@ -32,7 +32,7 @@ public sealed partial class MainPage
         {
             ToggleEditRegion(region);
         }
-        else
+        else if (mode == EditorMode.Normal)
         {
             ApplyTap(new LadderTap(diagram.Ladder, region));
         }
@@ -40,12 +40,19 @@ public sealed partial class MainPage
 
     private void LadderViewport_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!CanEdit || mode is not (EditorMode.Normal or EditorMode.Edit) || suppressDragTap)
+        if (!CanEdit || mode == EditorMode.Calibrate || suppressDragTap)
         {
             return;
         }
 
         var position = e.GetPosition(LadderViewport);
+        if (mode == EditorMode.Connect)
+        {
+            TapToConnect(position);
+            e.Handled = true;
+            return;
+        }
+
         FlushPendingLadderTap();
         var hit = ladderDrawing.HitMark(position);
         Region? region = hit?.Region ?? ladderDrawing.HitRegion(position);
@@ -143,6 +150,7 @@ public sealed partial class MainPage
         PrepareForDocumentCommand();
         if (CanEdit && undoEdits.TryPop(out var edit))
         {
+            ClearConnectSelection();
             edit.Undo();
             redoEdits.Push(edit);
             RefreshLadderEdit();
@@ -154,6 +162,7 @@ public sealed partial class MainPage
         PrepareForDocumentCommand();
         if (CanEdit && redoEdits.TryPop(out var edit))
         {
+            ClearConnectSelection();
             edit.Apply();
             undoEdits.Push(edit);
             RefreshLadderEdit();

@@ -56,7 +56,7 @@ public sealed class LadderMarkDrag : ILadderEdit
                 MoveJoinedEndpoints(distalGroup, mark.Segment.Distal.X);
             }
 
-            ladder.MoveLinkedMarks(mark);
+            ladder.MoveLinkedMarks(mark, original: start);
         }
     }
 

@@ -110,7 +110,7 @@ public sealed partial class MainPage : Page
     {
         PrepareForDocumentCommand();
         SetEditorMode(EditorMode.Normal);
-        EnterEditButton.Visibility = Visibility.Collapsed;
+        ModeButtons.Visibility = Visibility.Collapsed;
         RotationToolbar.Visibility = Visibility.Visible;
         DrawLadder();
     }
@@ -118,7 +118,7 @@ public sealed partial class MainPage : Page
     private void HideRotation_Click(object sender, RoutedEventArgs e)
     {
         RotationToolbar.Visibility = Visibility.Collapsed;
-        EnterEditButton.Visibility = Visibility.Visible;
+        ModeButtons.Visibility = Visibility.Visible;
     }
 
     private void Rotate_Click(object sender, RoutedEventArgs e)
@@ -240,7 +240,8 @@ public sealed partial class MainPage : Page
         }
 
         ladderDrawing.Draw(LadderViewport, current.Ladder, ActualTheme, TapLadderLabel,
-            mode == EditorMode.Edit ? editMarks : null, mode == EditorMode.Edit ? editRegions : null);
+            mode == EditorMode.Edit ? editMarks : null, mode == EditorMode.Edit ? editRegions : null,
+            mode == EditorMode.Connect ? connectHighlights : null);
         ladderDrawing.SetHorizontalViewport(horizontalViewport.Zoom, horizontalViewport.DocumentOffset);
         DrawCursor();
     }
