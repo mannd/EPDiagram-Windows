@@ -92,6 +92,19 @@ internal sealed class BasicLadderDrawing
 
     public Region? HitRegion(Point position) => HitRow(position)?.Region;
 
+    public double GetRowHeight(Region region)
+    {
+        foreach (var (item, top, bottom) in rows)
+        {
+            if (ReferenceEquals(item, region))
+            {
+                return bottom - top;
+            }
+        }
+
+        return 0;
+    }
+
     public (Region Region, double Height, double AnchorY)? GetAttachedAnchor()
     {
         if (anchor is not { } indicator)

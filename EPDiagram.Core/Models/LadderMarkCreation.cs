@@ -14,6 +14,7 @@ public sealed class LadderMarkCreation : ILadderEdit
     private readonly Mark? previousMark;
     private readonly (Region Region, Region.RegionMode Mode)[] regionModes;
     private readonly (Mark Mark, Mark.MarkMode Mode)[] markModes;
+    private AdjacentMarkSnap? snap;
 
     public LadderMarkCreation(Ladder ladder, Region region, DiagramPoint start)
     {
@@ -33,6 +34,7 @@ public sealed class LadderMarkCreation : ILadderEdit
         ladder.AddMark(mark, region);
         ladder.ActiveRegion = region;
         ladder.AttachedMark = null;
+        snap?.Apply();
     }
 
     public void Preview(DiagramPoint end)
@@ -43,7 +45,7 @@ public sealed class LadderMarkCreation : ILadderEdit
         }
     }
 
-    public bool Commit()
+    public bool Commit(double zoom = 1, Func<Region, double>? rowHeight = null)
     {
         if (mark.Height < 0.1 && mark.Width < 20)
         {
@@ -60,11 +62,18 @@ public sealed class LadderMarkCreation : ILadderEdit
         mark.Segment = new Segment(
             segment.Proximal.Y < 0.05 ? segment.Proximal with { Y = 0 } : segment.Proximal,
             segment.Distal.Y > 0.95 ? segment.Distal with { Y = 1 } : segment.Distal);
+        if (rowHeight is not null)
+        {
+            snap = AdjacentMarkSnap.Find(ladder, mark, zoom, rowHeight);
+            snap?.Apply();
+        }
+
         return true;
     }
 
     public void Undo()
     {
+        snap?.Undo();
         ladder.DeleteMark(mark);
         ladder.ActiveRegion = previousRegion;
         ladder.AttachedMark = previousMark;

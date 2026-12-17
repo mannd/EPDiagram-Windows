@@ -10,7 +10,10 @@ public sealed class LadderMarkDrag : ILadderEdit
     private readonly Anchor anchor;
     private readonly bool allowVerticalOverflow;
     private readonly (Mark Mark, Segment Segment)[] before;
+    private readonly (Mark Mark, bool Proximal)[] proximalGroup;
+    private readonly (Mark Mark, bool Proximal)[] distalGroup;
     private (Mark Mark, Segment Segment)[] after = [];
+    private AdjacentMarkSnap? snap;
 
     public LadderMarkDrag(Ladder ladder, Mark mark, bool allowVerticalOverflow = false)
     {
@@ -18,14 +21,18 @@ public sealed class LadderMarkDrag : ILadderEdit
         this.mark = mark;
         anchor = mark.Anchor;
         this.allowVerticalOverflow = allowVerticalOverflow;
-        before = [(mark, mark.Segment), .. ladder.Lookup(mark.LinkedMarkIds.AllMarkIds)
-            .Where(link => link != mark).Select(link => (link, link.Segment))];
+        proximalGroup = GetJoinedEndpoints(proximal: true);
+        distalGroup = GetJoinedEndpoints(proximal: false);
+        before = new[] { mark }.Concat(ladder.Lookup(mark.LinkedMarkIds.AllMarkIds))
+            .Concat(proximalGroup.Select(endpoint => endpoint.Mark))
+            .Concat(distalGroup.Select(endpoint => endpoint.Mark))
+            .Distinct().Select(item => (item, item.Segment)).ToArray();
     }
 
     /// <summary>Previews a displacement from the original pointer position in region coordinates.</summary>
     public void Preview(DiagramPoint delta)
     {
-        Undo();
+        Restore(before);
         Segment start = before[0].Segment;
         var proximal = start.Proximal;
         var distal = start.Distal;
@@ -38,20 +45,79 @@ public sealed class LadderMarkDrag : ILadderEdit
 
         if (mark.Segment != start)
         {
+            // A joined endpoint can slide along the shared boundary, including at a junction with several marks.
+            if (proximalGroup.Length > 1)
+            {
+                MoveJoinedEndpoints(proximalGroup, mark.Segment.Proximal.X);
+            }
+
+            if (distalGroup.Length > 1)
+            {
+                MoveJoinedEndpoints(distalGroup, mark.Segment.Distal.X);
+            }
+
             ladder.MoveLinkedMarks(mark);
         }
     }
 
-    public bool Commit()
+    public bool Commit(double zoom = 1, Func<Region, double>? rowHeight = null)
     {
         after = before.Where(entry => entry.Mark.Segment != entry.Segment)
             .Select(entry => (entry.Mark, entry.Mark.Segment)).ToArray();
+        Segment original = before[0].Segment;
+        if (rowHeight is not null && mark.Segment != original)
+        {
+            snap = AdjacentMarkSnap.Find(ladder, mark, zoom, rowHeight,
+                mark.Segment.Proximal != original.Proximal, mark.Segment.Distal != original.Distal);
+            snap?.Apply();
+        }
+
         return after.Length > 0;
     }
 
-    public void Apply() => Restore(after);
+    public void Apply()
+    {
+        Restore(after);
+        snap?.Apply();
+    }
 
-    public void Undo() => Restore(before);
+    public void Undo()
+    {
+        snap?.Undo();
+        Restore(before);
+    }
+
+    private (Mark Mark, bool Proximal)[] GetJoinedEndpoints(bool proximal)
+    {
+        var endpoints = new HashSet<(Mark Mark, bool Proximal)> { (mark, proximal) };
+        var pending = new Queue<(Mark Mark, bool Proximal)>(endpoints);
+        while (pending.TryDequeue(out var endpoint))
+        {
+            var ids = endpoint.Proximal ? endpoint.Mark.LinkedMarkIds.Proximal : endpoint.Mark.LinkedMarkIds.Distal;
+            long neighborIndex = endpoint.Mark.RegionIndex + (endpoint.Proximal ? -1 : 1);
+            foreach (Mark linked in ladder.Lookup(ids))
+            {
+                var reciprocal = endpoint.Proximal ? linked.LinkedMarkIds.Distal : linked.LinkedMarkIds.Proximal;
+                if (linked.RegionIndex == neighborIndex && reciprocal.Contains(endpoint.Mark.Id)
+                    && endpoints.Add((linked, !endpoint.Proximal)))
+                {
+                    pending.Enqueue((linked, !endpoint.Proximal));
+                }
+            }
+        }
+
+        return endpoints.ToArray();
+    }
+
+    private static void MoveJoinedEndpoints(IEnumerable<(Mark Mark, bool Proximal)> endpoints, double x)
+    {
+        foreach (var (item, proximal) in endpoints)
+        {
+            item.Segment = proximal
+                ? item.Segment with { Proximal = new DiagramPoint(x, 0) }
+                : item.Segment with { Distal = new DiagramPoint(x, 1) };
+        }
+    }
 
     private static void Restore(IEnumerable<(Mark Mark, Segment Segment)> geometry)
     {

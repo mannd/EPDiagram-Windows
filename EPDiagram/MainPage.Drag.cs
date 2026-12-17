@@ -120,13 +120,13 @@ public sealed partial class MainPage
         markCreation = null;
         dragPress = null;
         press.Target.ReleasePointerCapture(e.Pointer);
-        if (completed?.Commit() == true)
+        if (completed?.Commit(horizontalViewport.Zoom, ladderDrawing.GetRowHeight) == true)
         {
             RecordLadderEdit(completed);
         }
         else if (created is not null)
         {
-            if (created.Commit())
+            if (created.Commit(horizontalViewport.Zoom, ladderDrawing.GetRowHeight))
             {
                 RecordLadderEdit(created);
             }
